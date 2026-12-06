@@ -25,6 +25,14 @@ Crimson Powerforce running on the real EDOPro engine in the browser. Result in t
 - Undo = rebuild the duel and replay every stored response except the last idle-command one (fast).
 - Auto-answered: zones, positions, sort, empty response windows, everything for player 1.
 
+## FV1 update (cache ygo-sim-fv1-2)
+- Drag from hand onto a zone: monster → Normal Summon (or its own Special Summon), Spell/Trap → activate or Set (asks if both).
+  The dropped zone is used for the engine's select_place (G.wantZone, cleared at the next idle prompt). Tap still opens the card pop-up.
+- Move animations: 'move' messages are queued, source rects read before redraw, ghost cards fly to the new spot; cards picked
+  from a list fly from the tile you tapped. Cards added to your hand glow with a NEW tag for ~3 s.
+- Every choice screen has "View the field": hides the prompt, shows a bottom bar "Waiting on you: … / Continue ▶";
+  half-finished multi-picks are kept (pickFor = G.pseq).
+
 ## Next (from the plan)
 Phase 2: split into shell + deck packs, carry over Crimson/Dark Magician/Blue-Eyes features (any-hand walkthroughs,
 Next turn, Best play, Line picker, Styles, Learn, narrator, Ask Claude, bigger cards, picture backup).
