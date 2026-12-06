@@ -4,102 +4,147 @@
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f3f1ed">
+<meta name="theme-color" content="#0a1022">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('ygo-theme')||'night'}catch(e){document.documentElement.dataset.theme='night'}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=Cinzel:wght@700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <title>Yu-Gi-Oh Simulator · FV1</title>
 <style>
-:root{--ember:#c8323a;--gold:#a8741f;--bone:#231a1d;--mute:#6a5e57;--line:rgba(168,116,31,.35);--zone:#fbfaf8;
-  --ui:"Barlow Semi Condensed","Segoe UI",Roboto,Arial,sans-serif;--display:Georgia,"Times New Roman",serif}
+/* ---- themes: every colour lives here; data-theme on <html> picks one ---- */
+:root,[data-theme="night"]{--bg:#0a1022;--bg2:#0d1530;--text:#e8edff;--mute:#9aa7cf;--title:#e7c16a;--ok:#6fd0a0;--bad:#ff7a7a;
+  --board:#101a36;--boardb:#2b3c6e;--zone:#16224a;--zoneb:#34497f;--opp:#131d3e;--hand:#0d1630;--panel:#121c3a;--line:#2b3c6e;
+  --glow:#4cc9f0;--glow2:#a6e6ff;--prim:#2f6fe0;--primt:#fff;--btn:#1a2652;--btnb:#3a4f8c;--btnt:#e8edff;
+  --pile:#070c1a;--pilet:#e7c16a;--back:#22305f;--backb:#e7c16a;--sheet:#111a35;--shade:rgba(2,5,15,.6);--soft:#18244a;
+  --sel:#4cc9f0;--drop:#163a5c;--dropover:#1f5a8a;--new:#3ccf8e;--bar:#050914;--passbg:#123a2a;--passb:#2f8f62;--failbg:#3a1520;--failb:#a3404f}
+[data-theme="violet"]{--bg:#120d22;--bg2:#160f2b;--text:#efe9ff;--mute:#b3a6d9;--title:#e3b341;--ok:#7ed6a6;--bad:#ff8a8a;
+  --board:#1b1434;--boardb:#3d2f6b;--zone:#221a42;--zoneb:#4a3a80;--opp:#1e163b;--hand:#170f2c;--panel:#1d1538;--line:#3d2f6b;
+  --glow:#b18cff;--glow2:#dcc9ff;--prim:#7b4fe0;--primt:#fff;--btn:#261c4a;--btnb:#4d3d8a;--btnt:#efe9ff;
+  --pile:#0c0818;--pilet:#e3b341;--back:#33265e;--backb:#e3b341;--sheet:#1a1333;--shade:rgba(8,4,18,.6);--soft:#241b45;
+  --sel:#b18cff;--drop:#2e2160;--dropover:#46329a;--new:#3ccf8e;--bar:#0a0616;--passbg:#163a2a;--passb:#2f8f62;--failbg:#3a1520;--failb:#a3404f}
+[data-theme="crimson"]{--bg:#110a0d;--bg2:#150c10;--text:#f6ece8;--mute:#c7aca6;--title:#d9a441;--ok:#7fcf9b;--bad:#ff8a7a;
+  --board:#1b1115;--boardb:#4b2a33;--zone:#221519;--zoneb:#55313b;--opp:#1e1317;--hand:#160d11;--panel:#1d1216;--line:#4b2a33;
+  --glow:#f0623a;--glow2:#ffb199;--prim:#c8323a;--primt:#fff;--btn:#2a191e;--btnb:#5c3640;--btnt:#f6ece8;
+  --pile:#0b0608;--pilet:#d9a441;--back:#3a2229;--backb:#d9a441;--sheet:#1a1014;--shade:rgba(10,4,6,.6);--soft:#2a181d;
+  --sel:#f0623a;--drop:#4a1d22;--dropover:#7a2a31;--new:#3ccf8e;--bar:#0a0507;--passbg:#163a2a;--passb:#2f8f62;--failbg:#3a1520;--failb:#a3404f}
+[data-theme="light"]{--bg:#f7f6f3;--bg2:#efede8;--text:#231a1d;--mute:#6a5e57;--title:#8a5f17;--ok:#2c7a3f;--bad:#c8323a;
+  --board:#ece7df;--boardb:#d9c6a1;--zone:#fbfaf8;--zoneb:#d8d2c8;--opp:#f1eeea;--hand:#e6e0d6;--panel:#fff;--line:#d9c6a1;
+  --glow:#e0a42a;--glow2:#ffde8a;--prim:#c8323a;--primt:#fff;--btn:#fff;--btnb:#d9c6a1;--btnt:#231a1d;
+  --pile:#2a1d24;--pilet:#e9d9b0;--back:#3a2530;--backb:#a8741f;--sheet:#fff;--shade:rgba(20,12,16,.45);--soft:#faf8f5;
+  --sel:#c8323a;--drop:#fdeaea;--dropover:#f8c9cc;--new:#2c9a5a;--bar:#231a1d;--passbg:#e6f4ea;--passb:#8cc79b;--failbg:#fdecec;--failb:#e89a9a}
+:root{--ui:"Barlow Semi Condensed","Segoe UI",Roboto,Arial,sans-serif;--display:Cinzel,Georgia,"Times New Roman",serif}
 *{box-sizing:border-box}
-html{background:#f3f1ed}
-body{margin:0;font-family:var(--ui);color:var(--bone);font-size:16px;line-height:1.4;background:linear-gradient(180deg,#f7f6f3,#efede8);
+html{background:var(--bg)}
+body{margin:0;font-family:var(--ui);color:var(--text);font-size:16px;line-height:1.4;background:linear-gradient(180deg,var(--bg),var(--bg2));background-attachment:fixed;min-height:100vh;
   padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);-webkit-tap-highlight-color:transparent}
-button{font-family:inherit;font-size:15px;color:var(--bone);background:#fff;border:1px solid var(--line);border-radius:6px;padding:8px 12px;min-height:42px;cursor:pointer}
-button.primary{background:var(--ember);border-color:var(--ember);color:#fff;font-weight:600}
+button{font-family:inherit;font-size:15px;color:var(--btnt);background:var(--btn);border:1px solid var(--btnb);border-radius:8px;padding:8px 12px;min-height:42px;cursor:pointer}
+button.primary{background:var(--prim);border-color:var(--prim);color:var(--primt);font-weight:600}
 button:disabled{opacity:.4;cursor:default}
 .app{max-width:620px;margin:0 auto;padding:10px 10px 24px;display:grid;gap:10px}
-header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
-h1{font-family:var(--display);font-size:20px;margin:0;color:var(--gold);letter-spacing:.03em}
-.ver{font-size:13px;color:var(--mute)}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font-family:var(--display);font-weight:700;font-size:20px;margin:0;color:var(--title);letter-spacing:.03em}
+.ver{font-size:12px;color:var(--mute)}
+.tabs{display:flex;gap:5px;flex-wrap:wrap}
+.tabs button{min-height:38px;padding:6px 13px;font-size:15px}
+.tabs button.on{background:var(--prim);border-color:var(--prim);color:var(--primt);font-weight:600}
 .status{font-size:14px;color:var(--mute);min-height:20px}
-.status.ok{color:#2c7a3f}.status.bad{color:var(--ember)}
+.status.ok{color:var(--ok)}.status.bad{color:var(--bad)}
 .lp{display:flex;justify-content:space-between;font-size:14px;color:var(--mute);padding:0 2px}
-.lp b{color:var(--bone);font-size:17px}
-.board{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;background:#ece7df;border:1px solid var(--line);border-radius:10px;padding:6px}
-.z{position:relative;aspect-ratio:59/86;border:1px solid rgba(0,0,0,.12);border-radius:5px;background:var(--zone);display:flex;align-items:center;justify-content:center}
-.z.opp{background:#f1eeea}
+.lp b{color:var(--text);font-size:17px}
+.board{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;background:var(--board);border:1px solid var(--boardb);border-radius:12px;padding:6px}
+.z{position:relative;aspect-ratio:59/86;border:1px solid var(--zoneb);border-radius:6px;background:var(--zone);display:flex;align-items:center;justify-content:center}
+.z.opp{background:var(--opp)}
 .z.none{visibility:hidden}
 .z .lab{position:absolute;bottom:2px;left:0;right:0;text-align:center;font-size:10px;color:var(--mute)}
-.z.pile{background:#2a1d24;color:#e9d9b0;cursor:pointer;flex-direction:column;font-size:12px}
+.z.pile{background:var(--pile);color:var(--pilet);cursor:pointer;flex-direction:column;font-size:12px}
 .z.pile b{font-size:16px}
-.sep{grid-column:1/-1;height:1px;background:rgba(0,0,0,.12);margin:2px 0}
 .cd{position:absolute;inset:0;border-radius:5px;overflow:hidden;background:linear-gradient(160deg,#6b2230,#2a1d24);color:#fff;font-size:10px;
-  display:flex;align-items:center;justify-content:center;text-align:center;padding:2px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.25)}
-.cd img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  display:flex;align-items:center;justify-content:center;text-align:center;padding:2px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.cd img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
 .cd .nm{position:relative;z-index:1;text-shadow:0 1px 2px #000}
-.cd img{z-index:0}
 .cd.pic .nm{display:none}
 .cd:has(.st) .nm{align-self:flex-start;margin-top:13px;font-size:9px;line-height:1.15}
 .cd .st{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.72);font-size:10px;line-height:1.3;z-index:2}
 .cd .lv{position:absolute;top:1px;left:2px;background:rgba(0,0,0,.72);border-radius:3px;padding:0 3px;font-size:10px;z-index:2}
-.cd.back{background:repeating-linear-gradient(45deg,#3a2530 0 6px,#2a1d24 6px 12px);border:2px solid #a8741f}
+.cd.t-mon{background:#b0692e}.cd.t-spell{background:#17827a}.cd.t-trap{background:#9b2d6f}.cd.t-syn{background:#ece8df;color:#1d1a17}.cd.t-syn .nm{text-shadow:none}
+.cd.back{background:repeating-linear-gradient(45deg,var(--back) 0 6px,var(--pile) 6px 12px);border:2px solid var(--backb)}
 .cd.def{transform:rotate(90deg) scale(.78)}
-.cd.can{outline:3px solid #f0b43a;outline-offset:1px;animation:pulse 1.4s ease-in-out infinite}
-@keyframes pulse{50%{outline-color:#ffde8a}}
+.cd.can{outline:3px solid var(--glow);outline-offset:1px;box-shadow:0 0 12px var(--glow);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{outline-color:var(--glow2)}}
 .hand .cd{touch-action:pan-x}
-.z.drop{outline:2px dashed var(--ember);outline-offset:-2px;background:#fdeaea}
-.z.drop.over{background:#f8c9cc}
-.dragimg{position:fixed;z-index:40;pointer-events:none;width:76px;aspect-ratio:59/86;transform:translate(-50%,-70%) scale(1.1);filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
+.z.drop{outline:2px dashed var(--glow);outline-offset:-2px;background:var(--drop)}
+.z.drop.over{background:var(--dropover)}
+.dragimg{position:fixed;z-index:40;pointer-events:none;width:76px;aspect-ratio:59/86;transform:translate(-50%,-70%) scale(1.1);filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
 .ghost{position:fixed;z-index:30;pointer-events:none}
-.slot.new .cd{box-shadow:0 0 0 3px #2c9a5a,0 0 14px #2c9a5a}
-.slot.new::after{content:'NEW';position:absolute;top:-7px;left:50%;transform:translateX(-50%);background:#2c9a5a;color:#fff;font-size:11px;font-weight:700;padding:1px 7px;border-radius:9px;z-index:5;animation:newfade 3.2s forwards}
+.slot.new .cd{box-shadow:0 0 0 3px var(--new),0 0 14px var(--new)}
+.slot.new::after{content:'NEW';position:absolute;top:-7px;left:50%;transform:translateX(-50%);background:var(--new);color:#06130c;font-size:11px;font-weight:700;padding:1px 7px;border-radius:9px;z-index:5;animation:newfade 3.2s forwards}
 @keyframes newfade{0%,75%{opacity:1}100%{opacity:0}}
-.pbar{position:fixed;left:0;right:0;bottom:0;z-index:15;display:none;align-items:center;justify-content:space-between;gap:10px;background:#231a1d;color:#fff;
-  padding:10px 12px calc(10px + env(safe-area-inset-bottom,0));font-size:15px;box-shadow:0 -4px 14px rgba(0,0,0,.25)}
+.pbar{position:fixed;left:0;right:0;bottom:0;z-index:15;display:none;align-items:center;justify-content:space-between;gap:10px;background:var(--bar);color:#fff;border-top:1px solid var(--line);
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom,0));font-size:15px;box-shadow:0 -4px 14px rgba(0,0,0,.35)}
 .pbar.on{display:flex}
 .pbar span{flex:1;line-height:1.3}
 body.barred .app{padding-bottom:86px}
-.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#231a1d;color:#fff;padding:9px 14px;border-radius:9px;font-size:15px;z-index:50;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--bar);color:#fff;border:1px solid var(--line);padding:9px 14px;border-radius:9px;font-size:15px;z-index:50;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
-.hand{display:flex;gap:6px;overflow-x:auto;padding:6px;background:#e6e0d6;border:1px solid var(--line);border-radius:10px;min-height:120px}
+.hand{display:flex;gap:6px;overflow-x:auto;padding:6px;background:var(--hand);border:1px solid var(--boardb);border-radius:12px;min-height:120px}
 .hand .slot{position:relative;flex:0 0 auto;width:76px;aspect-ratio:59/86}
 .hand .cd{font-size:11px}
-.panel{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:8px}
-.phase{font-family:var(--display);color:var(--gold);font-size:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:8px}
+.phase{font-family:var(--display);color:var(--title);font-size:13px}
 .say{margin:0;font-size:16px}
 .ctrls{display:flex;flex-wrap:wrap;gap:6px}
 .moves{display:grid;gap:6px}
 .moves button{text-align:left;font-size:14px}
 .moves .hd{font-size:13px;color:var(--mute);margin-top:2px}
-details.logbox{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px}
+details.logbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:14px}
 details.logbox ol{margin:6px 0 0;padding-left:22px;max-height:260px;overflow:auto}
 .result{border-radius:8px;padding:8px 10px;font-size:15px}
-.result.pass{background:#e6f4ea;border:1px solid #8cc79b}
-.result.fail{background:#fdecec;border:1px solid #e89a9a}
-.sheetwrap{position:fixed;inset:0;background:rgba(20,12,16,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.result.pass{background:var(--passbg);border:1px solid var(--passb)}
+.result.fail{background:var(--failbg);border:1px solid var(--failb)}
+.sheetwrap{position:fixed;inset:0;background:var(--shade);display:none;align-items:flex-end;justify-content:center;z-index:20}
 .sheetwrap.on{display:flex}
-.sheet{background:#fff;width:100%;max-width:620px;max-height:86vh;overflow:auto;border-radius:14px 14px 0 0;padding:14px 14px 18px;display:grid;gap:10px}
+.sheet{background:var(--sheet);color:var(--text);border:1px solid var(--line);border-bottom:0;width:100%;max-width:620px;max-height:86vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px 14px 18px;display:grid;gap:10px}
 .sheet h3{margin:0;font-size:18px}
 .sheet .sub{margin:0;color:var(--mute);font-size:14px}
-.sheet .err{color:var(--ember);font-size:14px;margin:0}
+.sheet .err{color:var(--bad);font-size:14px;margin:0}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
 .tile{position:relative;aspect-ratio:59/86;border-radius:6px;border:2px solid transparent;cursor:pointer}
-.tile.sel{border-color:var(--ember);box-shadow:0 0 0 2px #f6c3c5}
-.tile .where{position:absolute;top:-1px;right:-1px;background:var(--gold);color:#fff;font-size:10px;border-radius:0 5px 0 5px;padding:0 4px;z-index:3}
-.tile .tick{position:absolute;top:2px;left:2px;background:var(--ember);color:#fff;border-radius:50%;width:20px;height:20px;font-size:13px;display:none;align-items:center;justify-content:center;z-index:3}
+.tile.sel{border-color:var(--sel);box-shadow:0 0 0 2px var(--sel)}
+.tile .where{position:absolute;top:-1px;right:-1px;background:var(--title);color:#140f05;font-size:10px;border-radius:0 5px 0 5px;padding:0 4px;z-index:3}
+.tile .tick{position:absolute;top:2px;left:2px;background:var(--sel);color:#06101f;border-radius:50%;width:20px;height:20px;font-size:13px;display:none;align-items:center;justify-content:center;z-index:3}
 .tile.sel .tick{display:flex}
 .opt{display:grid;gap:6px}
 .opt button{text-align:left}
-.ctext{font-size:14px;white-space:pre-wrap;background:#faf8f5;border-radius:8px;padding:8px;margin:0}
+.ctext{font-size:14px;white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:8px;margin:0}
 .bigcard{width:120px;aspect-ratio:59/86;position:relative;flex:0 0 auto}
 .cardhead{display:flex;gap:10px;align-items:flex-start}
+.bp{margin:0;padding-left:24px;display:grid;gap:6px;font-size:15px}
+.bp li::marker{color:var(--title);font-weight:700}
+/* theme picker */
+.themes{display:grid;gap:8px}
+.themes button{display:flex;align-items:center;gap:10px;text-align:left;min-height:54px}
+.themes button.on{border-color:var(--glow);box-shadow:0 0 0 2px var(--glow)}
+.sw{display:flex;gap:3px}.sw i{width:16px;height:30px;border-radius:4px;display:block;border:1px solid rgba(255,255,255,.15)}
+/* Deck tab */
+.deckview{display:none;gap:12px}
+.deckview h2{font-family:var(--display);font-size:15px;color:var(--title);margin:4px 0 0}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
+.dcard{position:relative;aspect-ratio:59/86;border-radius:6px;padding:0;border:1px solid var(--line);background:var(--zone);overflow:hidden;min-height:0}
+.dcard .q{position:absolute;right:3px;bottom:3px;background:rgba(0,0,0,.75);color:#fff;font-size:12px;font-weight:700;border-radius:4px;padding:0 5px;z-index:3}
+.dnote{font-size:14px;color:var(--mute);margin:0}
+.playview{display:grid;gap:10px}
+body.deck .playview{display:none}
+body.deck .deckview{display:grid}
 </style>
 </head>
 <body>
 <div class="app">
-  <header><h1>Yu-Gi-Oh Simulator</h1><span class="ver">FV1 · real rules engine test · Crimson Powerforce</span></header>
+  <header><h1>Yu-Gi-Oh Simulator</h1>
+    <nav class="tabs" aria-label="Sections"><button id="tPlay" class="on">Play</button><button id="tDeck">Deck</button><button id="tTheme">Theme</button></nav></header>
   <div id="status" class="status">Loading the rules engine…</div>
+  <div class="playview">
   <div class="lp"><span>Opponent <b id="lpO">8000</b> · hand <b id="hO">0</b></span><span>You <b id="lpM">8000</b></span></div>
   <div id="board" class="board"></div>
   <div id="hand" class="hand" aria-label="Your hand"></div>
@@ -109,6 +154,7 @@ details.logbox ol{margin:6px 0 0;padding-left:22px;max-height:260px;overflow:aut
     <div id="result"></div>
     <div class="ctrls">
       <button id="bEnd" class="primary">End turn</button>
+      <button id="bBest">🧠 Best play</button>
       <button id="bBP">Battle Phase</button>
       <button id="bUndo">↶ Undo</button>
       <button id="bTestHand">Test hand</button>
@@ -118,11 +164,15 @@ details.logbox ol{margin:6px 0 0;padding-left:22px;max-height:260px;overflow:aut
     <div id="moves" class="moves"></div>
   </div>
   <details class="logbox"><summary>Duel log</summary><ol id="log"></ol></details>
+  </div>
+  <div id="deckview" class="deckview"></div>
+  <p class="ver">FV1 · real EDOPro rules engine · Crimson Powerforce</p>
 </div>
 <div id="toast" class="toast" role="status"></div>
 <div id="pbar" class="pbar" role="status"><span id="pbarT"></span><button id="pbarGo" class="primary">Continue ▶</button></div>
 <div id="sheet" class="sheetwrap"><div class="sheet" id="sheetBox" role="dialog" aria-modal="true"></div></div>
 
+<script src="crimson-solver.js"></script>
 <script type="module">
 import createCore, * as E from './engine.js';
 const { OcgDuelMode, OcgLocation: L, OcgPosition: POS, OcgProcessResult: PR, OcgResponseType: R, SelectIdleCMDAction: A, OcgQueryFlags: Q, ocgMessageTypeStrings: MT } = E;
@@ -181,7 +231,7 @@ function setupFor(hand) {
 function newGame(setup, replay = []) {
   if (G && G.h) lib.destroyDuel(G.h);
   G = { setup, h: makeDuel(setup), resp: [], queue: replay.slice(), prompt: null, log: [], turn: 0, phase: '', tp: 0, lp: [8000, 8000], ended: null, hint: null, retry: false, engineMs: 0,
-    moves: [], fresh: [], wantZone: null, quiet: replay.length > 0 };
+    moves: [], fresh: [], wantZone: null, quiet: replay.length > 0, used: {}, ns: 0, chain: 0, gyIn: {} };
   advance();
   G.quiet = false;
 }
@@ -220,17 +270,22 @@ function onMessage(m) {
   switch (t) {
     case 'retry': G.retry = true; return false;
     case 'hint': if (m.hint_type === 3) G.hint = m.hint; return false;
-    case 'new_turn': G.turn++; G.tp = m.player; say(`— Turn ${G.turn}: ${m.player === 0 ? 'your turn' : "your opponent's turn"} —`); return false;
+    case 'new_turn': G.turn++; G.tp = m.player; G.used = {}; G.ns = 0; say(`— Turn ${G.turn}: ${m.player === 0 ? 'your turn' : "your opponent's turn"} —`); return false;
     case 'new_phase': G.phase = ({ 1: 'Draw Phase', 2: 'Standby Phase', 4: 'Main Phase 1', 8: 'Battle Phase', 16: 'Battle Phase', 32: 'Battle Phase', 64: 'Battle Phase', 128: 'Battle Phase', 256: 'Main Phase 2', 512: 'End Phase' })[m.phase] || G.phase; return false;
     case 'draw': if (m.player === 0) say(`You draw ${m.drawn.map(d => nameOf(d.code)).join(', ')}.`); return false;
-    case 'summoning': say(`${nameOf(m.code)} is Normal Summoned.`); return false;
+    case 'summoning': if (m.controller === 0) G.ns = 1; say(`${nameOf(m.code)} is Normal Summoned.`); return false;
     case 'spsummoning': say(`${nameOf(m.code)} is Special Summoned.`); return false;
     case 'flipsummoning': say(`${nameOf(m.code)} is Flip Summoned.`); return false;
-    case 'chaining': say(`${nameOf(m.code)} activates${m.chain_size > 1 ? ` (Chain Link ${m.chain_size})` : ''}.`); return false;
+    case 'chaining': G.chain++; if (m.controller === 0) markUsed(m); say(`${nameOf(m.code)} activates${m.chain_size > 1 ? ` (Chain Link ${m.chain_size})` : ''}.`); return false;
     case 'chain_negated': case 'chain_disabled': say('That effect was negated.'); return false;
     case 'set': if (m.controller === 0) say(`${nameOf(m.code)} is Set.`); return false;
+    case 'chain_end': G.chain = 0; return false;
     case 'move': {
       const c = m.card, f = m.from.location, to = m.to.location;
+      if (m.to.controller === 0 && to === L.GRAVE && !(f === L.GRAVE && m.from.controller === 0)) (G.gyIn[c] = G.gyIn[c] || []).push(G.turn);
+      if (m.from.controller === 0 && f === L.GRAVE && to !== L.GRAVE && G.gyIn[c]) G.gyIn[c].pop();
+      if (m.from.controller === 0 && f === L.GRAVE && to === L.REMOVED && c === ID['Soul Resonator'] && G.tp === 0) G.used.soul2 = 1;
+      if (m.to.controller === 0 && f === L.HAND && to === L.MZONE && G.chain === 0) { if (c === ID['Synkron Resonator']) G.used.ssSynk = 1; if (c === ID['Vision Resonator']) G.used.ssVis = 1; }
       if (!G.quiet && (m.from.controller === 0 || m.to.controller === 0)) G.moves.push(m);
       if (!G.quiet && to === L.HAND && f !== L.HAND && m.to.controller === 0) G.fresh.push({ code: c, until: Date.now() + 3200 });
       if (m.to.controller === 1 && to === L.HAND) return false;
@@ -268,6 +323,9 @@ function autoAnswer(m) {
   if (t === 'select_counter') { const cs = m.cards.map(() => 0); let left = m.count; m.cards.forEach((c, i) => { const k = Math.min(left, c.count); cs[i] = k; left -= k; }); return { type: R.SELECT_COUNTER, counters: cs }; }
   if (t === 'rock_paper_scissors') return { type: R.ROCK_PAPER_SCISSORS, value: 1 };
   if (t === 'select_chain' && (m.player === 1 || (!m.selects.length && !m.forced))) return { type: R.SELECT_CHAIN, index: null };
+  // like Master Duel: don't stop at quiet moments (phase changes, after a summon) just because a Quick-Play could be used;
+  // still ask for triggers and when something is being activated
+  if (t === 'select_chain' && !m.forced && !m.spe_count && G.chain === 0) return { type: R.SELECT_CHAIN, index: null };
   if (m.player === 1) return oppAnswer(m, t);
   return null;
 }
@@ -300,7 +358,8 @@ function cardHtml(q, o = {}) {
   const st = mon && o.field && !(q.position & POS.FACEDOWN) ? `<span class="st">${q.attack ?? d.e.attack} / ${q.defense ?? d.e.defense}</span>` : '';
   const lv = mon && o.field && q.level ? `<span class="lv">★${q.level}</span>` : '';
   const img = `<img src="${IMG(d ? d.e.code : c)}" alt="" loading="lazy" draggable="false" data-alt="${IMG_ALT(d ? d.e.code : c)}" onload="this.parentNode.classList.add('pic')" onerror="if(!this.dataset.tried){this.dataset.tried=1;this.src=this.dataset.alt}else{this.remove()}">`;
-  return `<div class="cd${def ? ' def' : ''}${o.can ? ' can' : ''}${fd ? ' fdown' : ''}" ${o.key ? `data-k="${o.key}"` : ''}>${img}<span class="nm">${esc(nameOf(c))}${fd ? ' (Set)' : ''}</span>${lv}${st}</div>`;
+  const ty = d ? d.e.type : 0, tcls = ty & 0x2000 ? ' t-syn' : ty & 4 ? ' t-trap' : ty & 2 ? ' t-spell' : ty & 1 ? ' t-mon' : '';
+  return `<div class="cd${tcls}${def ? ' def' : ''}${o.can ? ' can' : ''}${fd ? ' fdown' : ''}" ${o.key ? `data-k="${o.key}"` : ''}>${img}<span class="nm">${esc(nameOf(c))}${fd ? ' (Set)' : ''}</span>${lv}${st}</div>`;
 }
 
 // ---------- what you can do right now ----------
@@ -612,6 +671,119 @@ $('bTest').onclick = async () => {
   $('result').innerHTML = ok ? `<div class="result pass"><b>Combo test passed.</b> All ${step} steps of the Soul Resonator combo ran on the real rules engine. End board: ${esc(names.join(' and '))}, plus a Set Red Zone. Engine time: ${Math.round(G.engineMs)} ms.</div>`
     : `<div class="result fail"><b>Combo test failed:</b> ${esc(fail || 'end board was ' + names.join(', '))}. Send Claude a screenshot.</div>`;
 };
+
+
+
+// ---------- 🧠 Best play (Crimson's solver, fed from the engine's board) ----------
+// which once-per-turn effect each activation uses up, by card and effect text number
+const USEMAP = { 'Soul Resonator': { 0: 'soul1' }, 'Crimson Resonator': { 0: 'crim1', 1: 'crim2' }, 'Red Lotus King, Flame Crime': { 0: 'lotus1', 2: 'lotus3' },
+  'Bone Archfiend': { 0: 'bone1', 1: 'bone2' }, 'Crimson Gaia': { 0: 'gaia' }, 'Hot Red Dragon Archfiend Bane': { 0: 'bane' }, 'Vision Resonator': { 1: 'vision2' },
+  'Scarred Dragon Archfiend': { 0: 'scar' }, 'Red Rising Dragon': { 1: 'rrd2' } };
+function markUsed(m) {
+  const n = nameOf(m.code), d = BigInt(m.description || 0n), i = Number(d & 0xFFFFFn);
+  const f = USEMAP[n] && USEMAP[n][i]; if (f) G.used[f] = 1;
+  if (n === 'Resonator Command') G.used.command = 1;
+  if (n === 'Red Reign' && m.triggering_location === L.GRAVE) G.used.reign = 1;
+}
+function solverState() {
+  const names = (loc) => qloc(0, loc).filter(q => q && q.code).map(q => nameOf(q.code)).filter(n => SV.C[n]);
+  const s = { h: names(L.HAND), d: {}, g: [], b: names(L.REMOVED), m: [], st: [], fs: null, x: {}, ns: G.ns, o: { ...G.used }, steps: [] };
+  names(L.DECK).forEach(n => s.d[n] = (s.d[n] || 0) + 1);
+  names(L.EXTRA).forEach(n => s.x[n] = (s.x[n] || 0) + 1);
+  const seen = {};
+  qloc(0, L.GRAVE).forEach(q => { if (!q || !q.code) return; const n = nameOf(q.code); if (!SV.C[n]) return; const k = seen[q.code] = (seen[q.code] || 0) + 1; const t = (G.gyIn[q.code] || [])[k - 1]; s.g.push((t != null && t < G.turn ? '~' : '') + n); });
+  qloc(0, L.MZONE).forEach(q => { if (!q || !q.code || q.position & POS.FACEDOWN) return; const n = nameOf(q.code); if (SV.C[n]) s.m.push({ n, lv: q.level || SV.C[n][0], p: SV.C[n][3] === 'x' ? 1 : 0 }); });
+  qloc(0, L.SZONE).forEach((q, i) => { if (q && q.code && i < 5) { const n = nameOf(q.code); if (SV.C[n]) s.st.push(n); } });
+  const ord = (o, ref) => { const r = {}; Object.keys(ref).forEach(n => { if (o[n] != null) r[n] = o[n]; }); return r; };
+  s.d = ord(s.d, SV.DECK); s.x = ord(s.x, SV.EXTRA);
+  return s;
+}
+let LINES = null, linesTried = false;
+const LDEAD = ['Fiendish Golem', 'Red Zone', 'Fiendish Chain', 'Absolute Powerforce'];
+function loadLines() { if (linesTried) return Promise.resolve(LINES); linesTried = true; return fetch('crimson-lines.json').then(r => r.ok ? r.json() : null).then(j => LINES = j).catch(() => null); }
+function replayLine(start, steps) {
+  const norm = t => LDEAD.reduce((x, n) => x.split(n).join('#'), t);
+  let st = start, i = 0;
+  while (i < steps.length) {
+    const ms = SV.moves(st), n0 = st.steps.length;
+    const fits = (m, f) => { const add = m.steps.slice(n0); return add.length && add.every((t, j) => f(t) === f(steps[i + j] || '')); };
+    const pickBest = f => ms.filter(m => fits(m, f)).sort((a, b) => b.steps.length - a.steps.length)[0];
+    const hit = pickBest(x => x) || pickBest(norm);
+    if (!hit) return null; i += hit.steps.length - n0; st = hit;
+  }
+  return st;
+}
+const andList = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+function showBest(r, how) {
+  const cnt = {}; r.sets.forEach(n => cnt[n] = (cnt[n] || 0) + 1);
+  const steps = r.steps || [], setLine = r.sets.length ? `Set ${andList(Object.keys(cnt).map(n => cnt[n] > 1 ? `${cnt[n]} ${n}` : n))}, then end your turn.` : '';
+  openSheet(`<h3>🧠 Best play</h3><p class="sub">${esc(how)}</p>` +
+    (steps.length || setLine ? `<ol class="bp">${steps.map(t => `<li>${esc(t)}</li>`).join('')}${setLine ? `<li>${esc(setLine)}</li>` : ''}</ol>` : `<p>There’s nothing useful left to do. End your turn.</p>`) +
+    `<p class="ctext"><b>End board:</b> ${r.board.length ? esc(andList(r.board)) : 'no monsters'}${r.sets.length ? `, plus ${r.sets.length} Set card${r.sets.length > 1 ? 's' : ''}` : ''}.${r.notes.length ? '<br>' + r.notes.map(esc).join('<br>') : ''}</p>` +
+    `<p class="sub">Worked out with the card effects. It doesn’t plan around your opponent’s cards.</p><button data-close="1">Close</button>`, true);
+}
+function bestPlay() {
+  const t = G && G.prompt && MT.get(G.prompt.type);
+  if (t !== 'select_idlecmd' || G.tp !== 0) return toast('Best play works when it’s your move in your Main Phase.');
+  const start = solverState();
+  openSheet(`<h3>🧠 Best play</h3><p class="sub">Working it out… This takes a few seconds.</p>`, true);
+  const live = () => setTimeout(() => {
+    const r = SV.solveMix(start, { cap: 40000, ms: 3500 });
+    showBest(r, `From your current board. I tried ${r.nodes.toLocaleString()} positions${r.complete ? ' (every possible line)' : ''}.`);
+  }, 60);
+  const opening = G.turn === 1 && !G.resp.some(x => x.idle);
+  if (!opening) return live();
+  loadLines().then(Lj => {
+    if (!Lj) return live();
+    const key = start.h.filter(n => !LDEAD.includes(n)).sort().map(n => Lj.names.indexOf(n)).join('.');
+    const rec = Lj.lines[key]; if (!rec) return live();
+    const end = replayLine(start, rec.map(i => Lj.steps[i])); if (!end) return live();
+    showBest({ ...SV.finish(end), steps: end.steps }, 'Saved answer for this opening hand.');
+  });
+}
+$('bBest').onclick = bestPlay;
+
+// ---------- themes ----------
+const THEMES = [
+  { id: 'night', name: 'Duel Night', note: 'Deep navy, cyan glow (Master Duel style)', sw: ['#0a1022', '#16224a', '#4cc9f0', '#e7c16a'], meta: '#0a1022' },
+  { id: 'violet', name: 'Arcane Violet', note: 'Dark purple, violet glow', sw: ['#120d22', '#221a42', '#b18cff', '#e3b341'], meta: '#120d22' },
+  { id: 'crimson', name: 'Crimson Night', note: 'Near-black, red and gold', sw: ['#110a0d', '#221519', '#f0623a', '#d9a441'], meta: '#110a0d' },
+  { id: 'light', name: 'Light', note: 'The original light look', sw: ['#f7f6f3', '#fbfaf8', '#e0a42a', '#c8323a'], meta: '#f3f1ed' }];
+function setTheme(id) {
+  const t = THEMES.find(x => x.id === id) || THEMES[0];
+  document.documentElement.dataset.theme = t.id;
+  try { localStorage.setItem('ygo-theme', t.id); } catch (e) {}
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', t.meta);
+}
+function showThemes() {
+  const cur = document.documentElement.dataset.theme || 'night';
+  openSheet(`<h3>Theme</h3><p class="sub">Your choice is saved on this phone.</p><div class="themes">${THEMES.map(t => `<button data-theme-pick="${t.id}" class="${t.id === cur ? 'on' : ''}"><span class="sw">${t.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span><span><b>${t.name}</b><br><span class="sub">${t.note}</span></span></button>`).join('')}</div><button data-close="1">Close</button>`, true);
+}
+setTheme(document.documentElement.dataset.theme || 'night');
+$('tTheme').onclick = showThemes;
+document.addEventListener('click', e => { const b = e.target.closest('[data-theme-pick]'); if (!b) return; setTheme(b.dataset.themePick); showThemes(); });
+
+// ---------- tabs and the Deck tab ----------
+function setTab(which) {
+  document.body.classList.toggle('deck', which === 'deck');
+  $('tPlay').classList.toggle('on', which === 'play'); $('tDeck').classList.toggle('on', which === 'deck');
+  if (which === 'deck') buildDeck();
+  window.scrollTo(0, 0);
+}
+$('tPlay').onclick = () => setTab('play');
+$('tDeck').onclick = () => setTab('deck');
+function buildDeck() {
+  if (!DATA) return;
+  const kind = n => { const ty = CARD[ID[n]].e.type; return ty & 2 ? 'Spells' : ty & 4 ? 'Traps' : 'Monsters'; };
+  const groups = { Monsters: [], Spells: [], Traps: [] };
+  Object.entries(DATA.deck.main).forEach(([n, q]) => groups[kind(n)].push([n, q]));
+  const total = o => o.reduce((a, [, q]) => a + q, 0);
+  const grid = list => `<div class="dgrid">${list.map(([n, q]) => `<button class="dcard" data-card="${ID[n]}" aria-label="${esc(n)}">${cardHtml({ code: ID[n], position: POS.FACEUP_ATTACK }, { mine: true })}${q > 1 ? `<span class="q">×${q}</span>` : ''}</button>`).join('')}</div>`;
+  const ex = Object.entries(DATA.deck.extra);
+  $('deckview').innerHTML = `<p class="dnote">${esc(DATA.name)}: ${total(Object.entries(DATA.deck.main))} cards in the Main Deck, ${total(ex)} in the Extra Deck. Tap a card to read it.</p>` +
+    ['Monsters', 'Spells', 'Traps'].map(k => `<h2>${k} (${total(groups[k])})</h2>${grid(groups[k])}`).join('') + `<h2>Extra Deck (${total(ex)})</h2>${grid(ex)}`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-card]'); if (!b) return; const c = +b.dataset.card; openSheet(`<h3>${esc(nameOf(c))}</h3>${cardInfoHtml(c)}<button data-close="1">Close</button>`, true); });
 
 window.__sim = { get G() { return G; } };   // read-only hook for automated tests
 // ---------- start ----------

@@ -1,14 +1,14 @@
 // Yu-Gi-Oh Simulator FV1: works offline after the first visit.
-const SHELL = "ygo-sim-fv1-2", RUNTIME = "ygo-sim-pics-1";
+const SHELL = "ygo-sim-fv1-4", RUNTIME = "ygo-sim-pics-1";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png",
   "engine.js", "chunk-6GYI7QPM.js", "chunk-L5TW24SS.js", "ocgcore.sync-VACWSK37.js", "ocgcore.sync.wasm",
-  "crimson.json", "strings.json", "scripts.json"];
+  "crimson.json", "strings.json", "scripts.json", "crimson-solver.js", "crimson-lines.json"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("ygo-sim-") && k !== SHELL && k !== RUNTIME).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET") return;
-  if (url.hostname === "images.ygoprodeck.com" || url.hostname === "wsrv.nl") {
+  if (url.hostname === "images.ygoprodeck.com" || url.hostname === "wsrv.nl" || url.hostname.startsWith("fonts.")) {
     e.respondWith(caches.open(RUNTIME).then(async c => { const hit = await c.match(e.request); if (hit) return hit;
       const res = await fetch(e.request); if (res.ok || res.type === "opaque") c.put(e.request, res.clone()).catch(() => {}); return res; }));
     return;

@@ -33,6 +33,21 @@ Crimson Powerforce running on the real EDOPro engine in the browser. Result in t
 - Every choice screen has "View the field": hides the prompt, shows a bottom bar "Waiting on you: … / Continue ▶";
   half-finished multi-picks are kept (pickFor = G.pseq).
 
+## Themes and tabs (cache ygo-sim-fv1-3)
+- Every colour is a CSS variable; `data-theme` on <html> picks Duel Night (default, Master Duel style), Arcane Violet,
+  Crimson Night or Light. Saved in localStorage `ygo-theme`; the Theme button opens the picker. Cinzel + Barlow Semi Condensed fonts.
+- Tabs: Play and Deck (card grid by Monsters/Spells/Traps/Extra with counts; tap for text). Picture-less cards are coloured by type.
+- Theme options canvas: claude.ai artifact 1E5MTv6cHsg1CASuoYE8wX (Cris picked Duel Night).
+
+## Best play (cache ygo-sim-fv1-4)
+- crimson-solver.js = Crimson's solver.js (defines global SV); crimson-lines.json = Crimson's lines.json (saved answers, 17,235 hands).
+- solverState() builds the solver's input from engine queries plus tracked turn state: G.used (once-per-turn flags from
+  'chaining' messages via USEMAP: code + effect string index → solver flag; Synkron/Vision self-summons = HAND→MZONE move
+  outside a chain), G.ns (Normal Summon used), G.gyIn (turn each GY card arrived, for the "~" prefix).
+- Opening hand (turn 1, no move yet): saved answer replayed through the solver; otherwise live solveMix (cap 40k, 3.5 s).
+- Quiet chain windows (no chain active, no triggers, not forced) are auto-passed like Master Duel, so Quick-Plays in hand
+  don't stop every phase. Triggers and responses to activations still ask.
+
 ## Next (from the plan)
 Phase 2: split into shell + deck packs, carry over Crimson/Dark Magician/Blue-Eyes features (any-hand walkthroughs,
 Next turn, Best play, Line picker, Styles, Learn, narrator, Ask Claude, bigger cards, picture backup).
