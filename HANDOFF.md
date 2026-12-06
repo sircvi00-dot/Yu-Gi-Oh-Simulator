@@ -1,0 +1,31 @@
+# Yu-Gi-Oh Simulator: handoff note (FV1)
+
+**To the next Claude:** the user is Cris (often voice mode; keep replies short, one step at a time). Plan doc:
+"Master Duel Trainer Template: Plan" (claude.ai artifact FNXqjy5f4a9hJaFWP2Hwy1). Repo: **Yu-Gi-Oh-Simulator** on
+GitHub account sircvi00-dot, GitHub Pages from main / root → https://sircvi00-dot.github.io/Yu-Gi-Oh-Simulator/
+Crimson-trainer and Master-Duel-Dark-Magician stay as they are.
+
+## FV1 = phase 1, the engine test
+Crimson Powerforce running on the real EDOPro engine in the browser. Result in the sandbox: Soul Resonator combo
+(34 answers) passes in ~30 ms engine time, works offline, 40 random-hand fuzz duels with 0 errors.
+
+- Engine: npm `ocgcore-wasm` 0.1.7 (Project Ignis ocgcore 11.0, sync build, MIT). Files: engine.js (= dist/index.js),
+  chunk-*.js, ocgcore.sync-*.js, ocgcore.sync.wasm. Pass `wasmBinary` so the 1.3 MB inline-base64 chunk is never needed.
+- Data: crimson.json (deck, card engine data from BabelCDB cards.cdb, texts + str1–16, test hand + test plan),
+  scripts.json (all root Project Ignis CardScripts *.lua + unofficial/proc_unofficial.lua + the 24 official c<id>.lua),
+  strings.json (!system strings from ProjectIgnis/Distribution config/strings.conf).
+- Everything is in ONE folder because Android's GitHub upload can't upload folders.
+
+## Engine quirks found
+- cardReader must return `race` as a BigInt. `c0.lua` is requested: return ''.
+- duelQueryLocation with the TYPE flag breaks the library's parser. Use CODE|POSITION|LEVEL|ATTACK|DEFENSE.
+- Effect descriptions: code = desc >> 20, string index = desc & 0xFFFFF (0 code = system string).
+- Synchro materials come as select_unselect_card, one pick at a time. Bone Archfiend's +/-1 is select_option.
+- Deck order: the last card added is the top. Opponent = 40 Crimson cards that only passes.
+- Undo = rebuild the duel and replay every stored response except the last idle-command one (fast).
+- Auto-answered: zones, positions, sort, empty response windows, everything for player 1.
+
+## Next (from the plan)
+Phase 2: split into shell + deck packs, carry over Crimson/Dark Magician/Blue-Eyes features (any-hand walkthroughs,
+Next turn, Best play, Line picker, Styles, Learn, narrator, Ask Claude, bigger cards, picture backup).
+Then Dark Magician pack, pick/replay hand, mistake tracker, deck odds, Match helper, hand-trap what-if.
