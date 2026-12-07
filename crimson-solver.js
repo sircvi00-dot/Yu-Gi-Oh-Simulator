@@ -28,12 +28,15 @@ function clone(s){ return {h:s.h.slice(),d:{...s.d},g:s.g.slice(),b:s.b.slice(),
 const ID={}; Object.keys(C).forEach((n,i)=>{ ID[n]=String.fromCharCode(65+i); ID["~"+n]=String.fromCharCode(97+i); });
 const DN=Object.keys(DECK), XN=Object.keys(EXTRA), FL=["soul1","soul2","scar","lotus1","lotus3","vision2","reign","crim1","crim2","ssSynk","ssVis","bone1","bone2","gaia","command","bane","rrd2"];
 const enc=a=>a.map(n=>ID[n]).sort().join("");
-function key(s){ let k=enc(s.h)+"|"+enc(s.g)+"|"+s.m.map(x=>ID[x.n]+x.lv).sort().join("")+"|"+enc(s.st)+"|"+(s.fs?1:0)+s.ns+"|";
+function key(s){ let k=enc(s.h)+"|"+enc(s.g)+"|"+s.m.map(x=>ID[x.n]+x.lv+(x.z?"e":"")).sort().join("")+"|"+enc(s.st)+"|"+(s.fs?1:0)+s.ns+"|";
   for(const n of DN) k+=s.d[n]||0; k+="|"; for(const n of XN) k+=s.x[n]||0; k+="|"; for(const f of FL) k+=s.o[f]?1:0; return k; }
-const mains=s=>s.m.filter(x=>!isEx(x.n)).length;
-const roomMain=(s,k=1)=>mains(s)+k<=5 && s.m.length+k<=6;
-const roomEx=s=>s.m.length<6;
+// zones: 5 Main Monster Zones plus 1 Extra Monster Zone (z:1), which only takes monsters summoned from the Extra Deck
+const inEMZ=s=>s.m.some(x=>x.z), mains=s=>s.m.filter(x=>!x.z).length;
+const roomMain=(s,k=1)=>mains(s)+k<=5;
+const roomEx=s=>mains(s)<5||!inEMZ(s);
+const exPush=(s,o)=>{ o.z=inEMZ(s)?0:1; s.m.push(o); };   // from the Extra Deck: use the Extra Monster Zone when it is free
 const lv=x=>x.lv;
+const stUsed=s=>s.st.length+(s.fs?1:0);   // Crimson Gaia is a Continuous Spell: face-up, it takes a Spell & Trap Zone too
 const say=(s,t)=>{ s.steps.push(t); return s; };
 const deckTake=(s,n)=>{ if(!s.d[n]) return false; s.d[n]--; return true; };
 const gyHas=(s,n)=>s.g.some(g=>base(g)===n);
@@ -55,7 +58,7 @@ function resolve(s,q){
     for(const n of uniq(s.g.map(base).filter(n=>isRes(n)&&n!=="Synkron Resonator"))){ const s2=clone(s); gyTake(s2,n); s2.h.push(n); say(s2,`Synkron Resonator’s effect: add ${n} from your GY to your hand.`); go(s2); }
   }
   if(t==="scar" && !s.o.scar && s.x[RDA] && roomEx(s)){
-    const s2=clone(s); s2.o.scar=1; s2.x[RDA]--; s2.m.push({n:RDA,lv:8,p:1}); say(s2,`Scarred Dragon Archfiend’s effect: Special Summon Red Dragon Archfiend from your Extra Deck (it counts as a Synchro Summon).`); go(s2,["reign"]);
+    const s2=clone(s); s2.o.scar=1; s2.x[RDA]--; exPush(s2,{n:RDA,lv:8}); say(s2,`Scarred Dragon Archfiend’s effect: Special Summon Red Dragon Archfiend from your Extra Deck (it counts as a Synchro Summon).`); go(s2,gyHas(s2,"Red Reign")?["reign"]:[]);
   }
   if(t==="lotus" && !s.o.lotus3 && s.d["Red Reign"]){
     const s2=clone(s); s2.o.lotus3=1; deckTake(s2,"Red Reign"); s2.g.push("Red Reign"); say(s2,`Red Lotus King’s effect: send Red Reign from your Deck to the GY.`); go(s2);
@@ -97,8 +100,8 @@ function synOK(n,mats){
   const tuners=mats.filter(x=>tun(x.n));
   if(n===NOVA){ if(mats.length!==3) return false; const rd=mats.filter(x=>x.n===RDA||x.n===SCAR); return rd.length===1 && mats.filter(x=>x!==rd[0]).every(x=>tun(x.n)); }
   if(n===ABY||n===BANE) return mats.length===2 && mats.some((t,i)=>tun(t.n) && isEx(mats[1-i].n));
-  if(mats.length<2 || !tuners.length) return false;
-  return mats.some(t=>tun(t.n) && (n!==SCAR || mats.every(x=>x===t||dark(x.n))));   // pick one Tuner; for Scarred the rest must be DARK
+  if(mats.length<2 || tuners.length!==1) return false;   // exactly 1 Tuner: a Tuner can't be one of the non-Tuner monsters
+  return n!==SCAR || mats.every(x=>x===tuners[0]||dark(x.n));   // for Scarred the non-Tuners must be DARK
 }
 const SUBS=[]; for(let k=0;k<=6;k++) SUBS[k]=null;
 function subsets(arr){ const out=[]; const n=arr.length; for(let mask=1;mask<(1<<n);mask++){ const s=[]; for(let i=0;i<n;i++) if(mask&(1<<i)) s.push(i); if(s.length>=2) out.push(s); } return out; }
@@ -167,16 +170,16 @@ function moves(s){
       } });
   }
   // Spells
-  if(s.h.includes("Resonator Call") && s.st.length<5) for(const n of Object.keys(s.d).filter(n=>s.d[n]&&isRes(n))){
+  if(s.h.includes("Resonator Call") && stUsed(s)<5) for(const n of Object.keys(s.d).filter(n=>s.d[n]&&isRes(n))){
     const s2=clone(s); rm1(s2.h,"Resonator Call"); s2.g.push("Resonator Call"); deckTake(s2,n); s2.h.push(n); say(s2,`Activate Resonator Call: add ${n} from your Deck to your hand.`); add(s2); }
   const gaiaPicks=s2=>{ const d=pickST(MENTIONS.filter(n=>s2.d[n])), g=MENTIONS.filter(n=>gyHas(s2,n)&&!DEAD_ORDER.includes(n)); return uniq([...d.map(n=>"d:"+n), ...g.map(n=>"g:"+n)]); };
-  if(s.h.includes("Crimson Gaia") && !s.fs && !s.o.gaia) for(const p of gaiaPicks(s)){
+  if(s.h.includes("Crimson Gaia") && !s.fs && !s.o.gaia && stUsed(s)<5) for(const p of gaiaPicks(s)){
     const [w,n]=p.split(/:(.+)/); const s2=clone(s); rm1(s2.h,"Crimson Gaia"); s2.fs="Crimson Gaia"; s2.o.gaia=1; if(w==="d") deckTake(s2,n); else gyTake(s2,n); s2.h.push(n);
     say(s2,`Activate Crimson Gaia and use its effect: add ${n} from your ${w==="d"?"Deck":"GY"} to your hand.`); add(s2); }
   if(s.fs==="Crimson Gaia" && !s.o.gaia) for(const p of gaiaPicks(s)){
     const [w,n]=p.split(/:(.+)/); const s2=clone(s); s2.o.gaia=1; if(w==="d") deckTake(s2,n); else gyTake(s2,n); s2.h.push(n);
     say(s2,`Crimson Gaia’s effect: add ${n} from your ${w==="d"?"Deck":"GY"} to your hand.`); add(s2); }
-  if(s.h.includes("Resonator Command") && !s.o.command && s.st.length<5)
+  if(s.h.includes("Resonator Command") && !s.o.command && stUsed(s)<5)
     for(const dn of uniq(s.h.filter(isRes))) for(const n of Object.keys(s.d).filter(n=>s.d[n]&&isMon(n))){
       const s2=clone(s); s2.o.command=1; rm1(s2.h,"Resonator Command"); s2.g.push("Resonator Command"); rm1(s2.h,dn); s2.g.push(dn); deckTake(s2,n); s2.h.push(n);
       say(s2,`Activate Resonator Command: discard ${dn}, then add ${n} from your Deck to your hand.`); add(s2,sentTrig(dn,false,false)); }
@@ -184,7 +187,7 @@ function moves(s){
   if(!s.o.bane && fieldN.includes(BANE)){
     const gyR=uniq(s.g.filter(g=>RDA_MON.includes(base(g))));
     s.m.forEach((x,i)=>{ if(x.n===BANE) return;
-      for(const r of gyR){ const s2=clone(s); s2.o.bane=1; const tn=s2.m[i].n; s2.m.splice(i,1); s2.g.push(tn); gyTake(s2,base(r)); s2.m.push({n:base(r),lv:C[base(r)][0],p:1});
+      for(const r of gyR){ const s2=clone(s); s2.o.bane=1; const tn=s2.m[i].n; s2.m.splice(i,1); s2.g.push(tn); if(!roomMain(s2)) continue; gyTake(s2,base(r)); s2.m.push({n:base(r),lv:C[base(r)][0]});   // from the GY it needs a Main Monster Zone
         say(s2,`Bane’s effect: Tribute ${tn}, then Special Summon ${base(r)} from your GY.`); add(s2,sentTrig(tn,true,false)); } });
   }
   // GY effects that need a card sent on an earlier turn (marked ~)
@@ -205,9 +208,9 @@ function moves(s){
       if(!synOK(n,mats)) continue; seen.add(sig);
       const s2=clone(s); s2.x[n]--; const trig=[];
       idx.slice().sort((a,b)=>b-a).forEach(i=>{ const mn=s2.m[i].n; s2.m.splice(i,1); s2.g.push(mn); trig.push(...sentTrig(mn,true,true)); });
-      s2.m.push({n,lv:C[n][0],p:1});
+      exPush(s2,{n,lv:C[n][0]});
       say(s2,`Synchro Summon ${n} (Level ${C[n][0]}) using ${mats.map(x=>`${x.n} (Lv ${x.lv})`).join(" + ")}.`);
-      if(n===RRD) trig.push("rrd"); trig.push("reign");
+      if(n===RRD) trig.push("rrd"); if(gyHas(s2,"Red Reign")) trig.push("reign");   // Red Reign must already be in the GY when the Synchro Summon happens
       add(s2,trig);
     }
   }
@@ -226,7 +229,7 @@ function finish(s){
   let sc=0; mons.forEach(n=>sc+= VAL[n]!=null? VAL[n] : 0.4);
   const rdaUp=mons.some(n=>n===RDA||n===SCAR||n===NOVA), lv8=mons.some(n=>isEx(n)&&C[n][0]>=8);
   const TV={"Fiendish Golem":3,"Fiendish Chain":3,"Red Zone":rdaUp?3:1.5,"Red Reign":lv8?2.5:1,"Absolute Powerforce":rdaUp?0.6:0.2};
-  const free=5-s.st.length, sets=s.h.filter(n=>TV[n]!=null).sort((a,b)=>TV[b]-TV[a]).slice(0,free);
+  const free=5-stUsed(s), sets=s.h.filter(n=>TV[n]!=null).sort((a,b)=>TV[b]-TV[a]).slice(0,free);
   sets.forEach(n=>sc+=TV[n]);
   sc+=0.3*s.h.filter(n=>!sets.includes(n)).length;
   if(gyHas(s,"Wandering King Wildwind")) sc+=1.2;

@@ -138,6 +138,30 @@ details.logbox ol{margin:6px 0 0;padding-left:22px;max-height:260px;overflow:aut
 .playview{display:grid;gap:10px}
 body.deck .playview{display:none}
 body.deck .deckview{display:grid}
+
+/* ---- Watch and Practice ---- */
+body.coaching .ctrls{display:none}
+.coach:empty{display:none}
+.coach{display:grid;gap:8px}
+.co-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;color:var(--mute)}
+.co-h b{font-family:var(--display);color:var(--title);font-size:15px}
+.co-box{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:15px}
+.co-box.next{border-color:var(--glow)}
+.co-box.last{font-size:14px;opacity:.85}
+.co-tag{display:block;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+.co-trig{font-size:13px;color:var(--mute);margin-top:3px}
+.co-q{margin:0;font-weight:600}
+.co-opts{display:grid;gap:6px}
+.co-opts button{text-align:left;font-size:14px}
+.co-opts button.bad{border-color:var(--bad);color:var(--bad);opacity:.75}
+.co-fb{margin:0;font-size:14px}
+.co-fb.ok{color:var(--ok)} .co-fb.no{color:var(--bad)}
+.co-err{margin:0;color:var(--bad);font-size:14px}
+.co-btns{display:flex;flex-wrap:wrap;gap:6px}
+.co-end{margin:0;font-size:15px}
+.hp-sel{display:flex;flex-wrap:wrap;gap:6px;min-height:36px;align-items:center}
+.hp-sel button{font-size:13px;padding:6px 10px;min-height:0}
+.tile.off{opacity:.35}
 </style>
 </head>
 <body>
@@ -153,9 +177,13 @@ body.deck .deckview{display:grid}
     <div id="phase" class="phase"></div>
     <p id="say" class="say"></p>
     <div id="result"></div>
+    <div id="coach" class="coach"></div>
     <div class="ctrls">
       <button id="bEnd" class="primary">End turn</button>
       <button id="bBest">🧠 Best play</button>
+      <button id="bWatch">👀 Watch</button>
+      <button id="bPractice">🎯 Practice</button>
+      <button id="bPick">✋ Pick hand</button>
       <button id="bBP">Battle Phase</button>
       <button id="bUndo">↶ Undo</button>
       <button id="bTestHand">Test hand</button>
@@ -174,6 +202,7 @@ body.deck .deckview{display:grid}
 <div id="sheet" class="sheetwrap"><div class="sheet" id="sheetBox" role="dialog" aria-modal="true"></div></div>
 
 <script src="crimson-solver.js"></script>
+<script src="crimson-exec.js"></script>
 <script type="module">
 import createCore, * as E from './engine.js';
 const { OcgDuelMode, OcgLocation: L, OcgPosition: POS, OcgProcessResult: PR, OcgResponseType: R, SelectIdleCMDAction: A, OcgQueryFlags: Q, ocgMessageTypeStrings: MT } = E;
@@ -208,6 +237,7 @@ const readScript = name => { if (name === 'c0.lua') return ''; const s = SCRIPTS
 // ---------- the duel ----------
 // G.setup = {hand, deck} so the same duel can be rebuilt; G.resp = every answer given, so Undo can replay
 let G = null;
+let CO = null;   // Watch / Practice in progress
 const isTuner = c => CARD[c] && (CARD[c].e.type & 0x1000);
 function makeDuel(setup) {
   const h = lib.createDuel({ flags: OcgDuelMode.MODE_MR5, seed: setup.seed.map(BigInt),
@@ -258,6 +288,8 @@ function advance() {
     if (G.queue.length) { const x = G.queue.shift(); G.resp.push(x); lib.duelSetResponse(G.h, x.r); continue; }
     const auto = autoAnswer(prompt);
     if (auto) { G.resp.push({ r: auto, user: false, idle: false }); lib.duelSetResponse(G.h, auto); continue; }
+    const ex = CO && CO.exe && !G.quiet ? CO.exe.answer(prompt) : null;   // Watch/Practice: the line answers for you
+    if (ex) { G.resp.push({ r: ex, user: false, idle: MT.get(prompt.type) === 'select_idlecmd' }); lib.duelSetResponse(G.h, ex); continue; }
     G.prompt = prompt; G.pseq = (G.pseq || 0) + 1; G.min = false; if (MT.get(prompt.type) === 'select_idlecmd') G.wantZone = null; break;
   }
   G.engineMs += performance.now() - t0;
@@ -267,6 +299,7 @@ function advance() {
 // Messages: keep the log and the screen in step. Returns true for a prompt.
 function onMessage(m) {
   const t = MT.get(m.type);
+  if (CO && CO.exe && !G.quiet) CO.exe.onMessage(m, t);
   const who = p => p === 0 ? 'You' : 'Your opponent';
   const say = s => G.log.push(s);
   switch (t) {
@@ -309,7 +342,8 @@ function onMessage(m) {
 // Answers the app gives by itself: anything for the opponent, empty response windows, zones and positions.
 function firstFree(m) {
   const mask = m.field_mask, out = [];
-  const tryBits = m.player === 0 ? [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13] : [16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27, 28, 29];
+  // an Extra Monster Zone is only offered for monsters from the Extra Deck: use it first, so the Main Monster Zones stay free
+  const tryBits = m.player === 0 ? [5, 6, 0, 1, 2, 3, 4, 8, 9, 10, 11, 12, 13] : [21, 22, 16, 17, 18, 19, 20, 24, 25, 26, 27, 28, 29];
   for (const b of tryBits) { if (mask & (1 << b)) continue; const p = b >= 16 ? 1 : 0, bb = b % 16;
     out.push({ player: p, location: bb < 8 ? L.MZONE : L.SZONE, sequence: bb < 8 ? bb : bb - 8 }); if (out.length >= (m.count || 1)) break; }
   return out;
@@ -387,7 +421,7 @@ const keyOf = c => `${c.location}:${c.sequence}`;
 function render() {
   const anim = prepAnim();
   const m = G.prompt, t = m && MT.get(m.type);
-  const acts = idleActions(), canKeys = new Set(acts.map(a => keyOf(a.c)));
+  const acts = idleActions(), canKeys = new Set(CO ? [] : acts.map(a => keyOf(a.c)));   // no glow while Watch/Practice plays for you
   const mz = [qloc(0, L.MZONE), qloc(1, L.MZONE)], sz = [qloc(0, L.SZONE), qloc(1, L.SZONE)];
   const gy = qloc(0, L.GRAVE), ban = qloc(0, L.REMOVED), ex = qloc(0, L.EXTRA);
   const cell = (q, o, lab, cls = '', zone = '') => `<div class="z ${cls}"${zone ? ` data-zone="${zone}"` : ''}>${cardHtml(q, o)}${q && q.code ? '' : `<span class="lab">${lab || ''}</span>`}</div>`;
@@ -425,7 +459,9 @@ function render() {
   if (t === 'select_battlecmd') {
     mv = m.attacks.map((a, i) => `<button data-atk="${i}">Attack with ${esc(nameOf(a.code))}</button>`).join('') + (m.chains.length ? m.chains.map((c, i) => `<button data-bch="${i}">Activate ${esc(nameOf(c.code))}</button>`).join('') : '') + (m.to_m2 ? '<button data-bm2="1">Go to Main Phase 2</button>' : '');
   }
-  $('moves').innerHTML = mv;
+  $('moves').innerHTML = CO ? '' : mv;
+  document.body.classList.toggle('coaching', !!CO);
+  renderCoach();
   $('log').innerHTML = G.log.map(s => `<li>${esc(s)}</li>`).join('');
   $('log').scrollTop = 1e6;
   requestAnimationFrame(() => playAnim(anim));
@@ -482,11 +518,11 @@ const isMonsterCode = c => CARD[c] && (CARD[c].e.type & 1);
 const isFieldSpell = c => CARD[c] && (CARD[c].e.type & 0x80000);
 let drag = null, justDragged = false;
 $('hand').addEventListener('pointerdown', e => {
-  const cd = e.target.closest('.cd[data-k]'); if (!cd || !G || !G.prompt || MT.get(G.prompt.type) !== 'select_idlecmd' || $('sheet').classList.contains('on')) return;
+  const cd = e.target.closest('.cd[data-k]'); if (!cd || !G || CO || !G.prompt || MT.get(G.prompt.type) !== 'select_idlecmd' || $('sheet').classList.contains('on')) return;
   drag = { x: e.clientX, y: e.clientY, key: cd.dataset.k, cd, on: false, id: e.pointerId };
 });
 $('sheetBox').addEventListener('pointerdown', e => {
-  const tl = e.target.closest('.tile.dragok[data-xk]'); if (!tl || !G || !G.prompt || MT.get(G.prompt.type) !== 'select_idlecmd') return;
+  const tl = e.target.closest('.tile.dragok[data-xk]'); if (!tl || !G || CO || !G.prompt || MT.get(G.prompt.type) !== 'select_idlecmd') return;
   drag = { x: e.clientX, y: e.clientY, key: tl.dataset.xk, cd: tl, on: false, id: e.pointerId, pile: true };
 });
 window.addEventListener('pointermove', e => {
@@ -552,7 +588,7 @@ const tileHtml = (c, i, sel, extra = '') => `<div class="tile${sel ? ' sel' : ''
 function cardInfoHtml(code) { const d = CARD[code]; return d ? `<div class="cardhead"><div class="bigcard">${cardHtml({ code, position: POS.FACEUP_ATTACK }, { mine: true })}</div><p class="ctext">${esc(d.desc)}</p></div>` : ''; }
 
 function showCard(key) {
-  const acts = idleActions().map((a, k) => ({ ...a, k })).filter(a => keyOf(a.c) === key);
+  const acts = (CO ? [] : idleActions()).map((a, k) => ({ ...a, k })).filter(a => keyOf(a.c) === key);
   const [loc, seq] = key.split(':').map(Number);
   const q = (qloc(0, loc) || [])[seq]; const code = acts[0] ? acts[0].c.code : q && q.code;
   if (!code) return;
@@ -652,8 +688,8 @@ document.addEventListener('click', e => {
 $('bEnd').onclick = () => { const t = G.prompt && MT.get(G.prompt.type); if (t === 'select_idlecmd') respond({ type: R.SELECT_IDLECMD, action: A.TO_EP, index: null }, true, true); else if (t === 'select_battlecmd') respond({ type: R.SELECT_BATTLECMD, action: 3, index: null }, true, true); };
 $('bBP').onclick = () => respond({ type: R.SELECT_IDLECMD, action: A.TO_BP, index: null }, true, true);
 $('bUndo').onclick = () => { let i = G.resp.length - 1; while (i >= 0 && !G.resp[i].idle) i--; if (i < 0) return; const keep = G.resp.slice(0, i); closeSheet(); newGame(G.setup, keep); };
-$('bTestHand').onclick = () => { $('result').innerHTML = ''; closeSheet(); newGame(setupFor(DATA.testHand.slice())); };
-$('bRandom').onclick = () => { $('result').innerHTML = ''; closeSheet(); const all = shuffle(mainList()); newGame(setupFor(all.slice(0, 5))); };
+$('bTestHand').onclick = () => { stopCoach(); $('result').innerHTML = ''; closeSheet(); newGame(setupFor(DATA.testHand.slice())); };
+$('bRandom').onclick = () => { stopCoach(); $('result').innerHTML = ''; closeSheet(); const all = shuffle(mainList()); newGame(setupFor(all.slice(0, 5))); };
 
 // ---------- the combo test: plays the Soul Resonator line through the real engine ----------
 function planResponse(m, a) {
@@ -706,8 +742,8 @@ function solverState() {
   names(L.EXTRA).forEach(n => s.x[n] = (s.x[n] || 0) + 1);
   const seen = {};
   qloc(0, L.GRAVE).forEach(q => { if (!q || !q.code) return; const n = nameOf(q.code); if (!SV.C[n]) return; const k = seen[q.code] = (seen[q.code] || 0) + 1; const t = (G.gyIn[q.code] || [])[k - 1]; s.g.push((t != null && t < G.turn ? '~' : '') + n); });
-  qloc(0, L.MZONE).forEach(q => { if (!q || !q.code || q.position & POS.FACEDOWN) return; const n = nameOf(q.code); if (SV.C[n]) s.m.push({ n, lv: q.level || SV.C[n][0], p: SV.C[n][3] === 'x' ? 1 : 0 }); });
-  qloc(0, L.SZONE).forEach((q, i) => { if (q && q.code && i < 5) { const n = nameOf(q.code); if (SV.C[n]) s.st.push(n); } });
+  qloc(0, L.MZONE).forEach((q, i) => { if (!q || !q.code || q.position & POS.FACEDOWN) return; const n = nameOf(q.code); if (SV.C[n]) s.m.push({ n, lv: q.level || SV.C[n][0], z: i >= 5 ? 1 : 0 }); });
+  qloc(0, L.SZONE).forEach((q, i) => { if (!q || !q.code) return; const n = nameOf(q.code); if (!SV.C[n]) return; if (n === 'Crimson Gaia' && !(q.position & POS.FACEDOWN)) s.fs = n; else if (i < 5) s.st.push(n); });
   const ord = (o, ref) => { const r = {}; Object.keys(ref).forEach(n => { if (o[n] != null) r[n] = o[n]; }); return r; };
   s.d = ord(s.d, SV.DECK); s.x = ord(s.x, SV.EXTRA);
   return s;
@@ -729,21 +765,28 @@ function replayLine(start, steps) {
 }
 const andList = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 function showBest(r, how) {
-  const cnt = {}; r.sets.forEach(n => cnt[n] = (cnt[n] || 0) + 1);
-  const steps = r.steps || [], setLine = r.sets.length ? `Set ${andList(Object.keys(cnt).map(n => cnt[n] > 1 ? `${cnt[n]} ${n}` : n))}, then end your turn.` : '';
+  const line = lineOf(r);
   openSheet(`<h3>🧠 Best play</h3><p class="sub">${esc(how)}</p>` +
-    (steps.length || setLine ? `<ol class="bp">${steps.map(t => `<li>${esc(t)}</li>`).join('')}${setLine ? `<li>${esc(setLine)}</li>` : ''}</ol>` : `<p>There’s nothing useful left to do. End your turn.</p>`) +
+    (line.length ? `<ol class="bp">${line.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : `<p>There’s nothing useful left to do. End your turn.</p>`) +
     `<p class="ctext"><b>End board:</b> ${r.board.length ? esc(andList(r.board)) : 'no monsters'}${r.sets.length ? `, plus ${r.sets.length} Set card${r.sets.length > 1 ? 's' : ''}` : ''}.${r.notes.length ? '<br>' + r.notes.map(esc).join('<br>') : ''}</p>` +
-    `<p class="sub">Worked out with the card effects. It doesn’t plan around your opponent’s cards.</p><button data-close="1">Close</button>`, true);
+    `<p class="sub">Worked out with the card effects. It doesn’t plan around your opponent’s cards.</p>` +
+    `<div class="opt">${line.length ? '<button class="primary" data-coach="watch">👀 Watch it</button><button data-coach="practice">🎯 Practice it</button>' : ''}<button data-close="1">Close</button></div>`, true);
 }
-function bestPlay() {
-  const t = G && G.prompt && MT.get(G.prompt.type);
-  if (t !== 'select_idlecmd' || G.tp !== 0) return toast('Best play works when it’s your move in your Main Phase.');
+// the line as sentences: the solver's steps, then the cards to Set
+function lineOf(r) {
+  const cnt = {}; r.sets.forEach(n => cnt[n] = (cnt[n] || 0) + 1);
+  const setLine = r.sets.length ? `Set ${andList(Object.keys(cnt).map(n => cnt[n] > 1 ? `${cnt[n]} ${n}` : n))}, then end your turn.` : '';
+  return (r.steps || []).concat(setLine ? [setLine] : []);
+}
+let LASTBEST = null;   // the last answer, kept while the board hasn't changed
+function findBest(cb) {
+  const here = G.resp.length;
+  if (LASTBEST && LASTBEST.g === G && LASTBEST.at === here) return cb(LASTBEST.r, LASTBEST.how);
+  const done = (r, how) => { LASTBEST = { g: G, at: here, r, how }; cb(r, how); };
   const start = solverState();
-  openSheet(`<h3>🧠 Best play</h3><p class="sub">Working it out… This takes a few seconds.</p>`, true);
   const live = () => setTimeout(() => {
     const r = SV.solveMix(start, { cap: 40000, ms: 3500 });
-    showBest(r, `From your current board. I tried ${r.nodes.toLocaleString()} positions${r.complete ? ' (every possible line)' : ''}.`);
+    done(r, `From your current board. I tried ${r.nodes.toLocaleString()} positions${r.complete ? ' (every possible line)' : ''}.`);
   }, 60);
   const opening = G.turn === 1 && !G.resp.some(x => x.idle);
   if (!opening) return live();
@@ -752,10 +795,154 @@ function bestPlay() {
     const key = start.h.filter(n => !LDEAD.includes(n)).sort().map(n => Lj.names.indexOf(n)).join('.');
     const rec = Lj.lines[key]; if (!rec) return live();
     const end = replayLine(start, rec.map(i => Lj.steps[i])); if (!end) return live();
-    showBest({ ...SV.finish(end), steps: end.steps }, 'Saved answer for this opening hand.');
+    done({ ...SV.finish(end), steps: end.steps }, 'Saved answer for this opening hand.');
   });
 }
+const myMove = () => G && G.prompt && MT.get(G.prompt.type) === 'select_idlecmd' && G.tp === 0;
+function bestPlay() {
+  if (!myMove()) return toast('Best play works when it’s your move in your Main Phase.');
+  openSheet(`<h3>🧠 Best play</h3><p class="sub">Working it out… This takes a few seconds.</p>`, true);
+  findBest(showBest);
+}
 $('bBest').onclick = bestPlay;
+
+// ---------- Watch and Practice: Best play's line, played on the real engine ----------
+const exApi = { MT, R, A, L, nameOf, descText, levels: name => qloc(0, L.MZONE).filter(q => q && q.code && !(q.position & POS.FACEDOWN) && nameOf(q.code) === name).map(q => q.level) };
+let CO_T = null;
+const isSetMove = mv => !!(mv && mv.main.sets);
+function startCoach(mode) {
+  if (!myMove()) return toast('Watch and Practice start when it’s your move in your Main Phase.');
+  CO = null; clearTimeout(CO_T);
+  openSheet(`<h3>${mode === 'watch' ? '👀 Watch' : '🎯 Practice'}</h3><p class="sub">Working out the best line…</p>`, true);
+  const g = G;
+  findBest(r => {
+    if (G !== g) return;
+    const line = lineOf(r);
+    if (!line.length) return openSheet(`<h3>Nothing to play</h3><p class="sub">There’s nothing useful left to do here. End your turn.</p><button data-close="1">Close</button>`, true);
+    const P = EX.parse(line);
+    if (P.error) return openSheet(`<h3>Can’t play this one yet</h3><p class="sub">${esc(P.error)}</p><button data-close="1">Close</button>`, true);
+    closeSheet();
+    CO = { mode, moves: P.moves, k: 0, marks: [G.resp.length], r, auto: false, exe: null, right: 0, wrong: new Set(), fb: null, opts: null, err: null, last: null, busy: false };
+    render();
+  });
+}
+function stopCoach() { CO = null; clearTimeout(CO_T); }
+function coachFail(msg) { if (!CO) return; CO.err = msg || 'The line went off track.'; CO.auto = false; CO.busy = false; CO.exe = null; renderCoach(); }
+// play the next move: its action, then everything it sets off, answered from the line
+function playMove() {
+  if (!CO || CO.busy || CO.k >= CO.moves.length) return;
+  if (!myMove()) return coachFail('The duel isn’t waiting for your move.');
+  const mv = CO.moves[CO.k];
+  CO.marks[CO.k] = G.resp.length;
+  CO.exe = EX.make(mv, exApi);
+  const r = CO.exe.answer(G.prompt);
+  if (!r) return coachFail(CO.exe.error);
+  CO.busy = true;
+  respond(r, false, true);
+  if (!CO) return;
+  const err = CO.exe.check() || (!myMove() && !G.ended ? 'The engine asked something the line didn’t plan for. Answer it yourself, or Stop.' : null);
+  CO.exe = null; CO.busy = false;
+  if (err) return coachFail(err);
+  CO.last = mv; CO.k++; CO.opts = null; CO.err = null;
+  renderCoach();
+  if (CO.auto) { clearTimeout(CO_T); CO_T = setTimeout(() => { if (CO && CO.auto) playMove(); }, 1800); }
+}
+// rebuild the duel to the start of move k
+function coachTo(k) {
+  if (!CO || CO.busy) return;
+  CO.auto = false; clearTimeout(CO_T);
+  const keep = G.resp.slice(0, CO.marks[k]);
+  CO.k = k; CO.opts = null; CO.err = null; CO.fb = null; CO.last = k > 0 ? CO.moves[k - 1] : null;
+  closeSheet(); newGame(G.setup, keep);
+}
+function coachRestart(mode) { if (!CO) return; CO.mode = mode; CO.right = 0; CO.wrong = new Set(); coachTo(0); }
+// Practice: the right move plus up to 2 other legal moves
+function practiceOptions() {
+  const right = CO.moves[CO.k].main.text, seen = new Set([right]); let others = [];
+  try {
+    for (const m of SV.moves(solverState())) { const t = m.steps[0]; if (!t || seen.has(t)) continue; seen.add(t); const p = EX.parseStep(t); if (p && !p.trig) others.push(t); }
+  } catch (e) { console.warn(e); }
+  return { k: CO.k, right, list: shuffle([right, ...shuffle(others).slice(0, 2)]), bad: [] };
+}
+function practicePick(i) {
+  if (!CO || !CO.opts || CO.busy) return;
+  const o = CO.opts, t = o.list[i];
+  if (t === o.right) { if (!CO.wrong.has(CO.k)) CO.right++; CO.fb = { ok: true, t: CO.wrong.has(CO.k) ? 'Got it.' : '✓ Right!' }; playMove(); }
+  else { CO.wrong.add(CO.k); if (!o.bad.includes(i)) o.bad.push(i); CO.fb = { ok: false, t: '✗ Not the best move. Try another.' }; renderCoach(); }
+}
+const coBox = (mv, cls, tag) => `<div class="co-box ${cls}"><span class="co-tag">${tag}</span>${esc(mv.main.text)}${mv.trigs.map(t => `<div class="co-trig">↳ ${esc(t.text)}</div>`).join('')}</div>`;
+function renderCoach() {
+  const el = $('coach'); if (!el) return;
+  if (!CO) { el.innerHTML = ''; return; }
+  const n = CO.moves.length, done = CO.k >= n, mv = CO.moves[CO.k], quizN = CO.moves.filter(m => !isSetMove(m)).length;
+  $('say').textContent = CO.mode === 'watch' ? 'Watching Best play on the real engine.' : 'Practice: pick the move Best play makes.';
+  let h = `<div class="co-h"><b>${CO.mode === 'watch' ? '👀 Watch' : '🎯 Practice'}</b><span>${done ? 'Finished' : `Step ${CO.k + 1} of ${n}`}${CO.mode === 'practice' ? ` · ✓ ${CO.right} of ${quizN}` : ''}</span></div>`;
+  const back = `<button data-co="back"${CO.k === 0 ? ' disabled' : ''}>◀ Back</button>`, stop = `<button data-co="stop">✕ Stop</button>`;
+  if (CO.err) {
+    h += (CO.last ? coBox(CO.last, 'last', 'Just played') : '') + `<p class="co-err">⚠️ ${esc(CO.err)}</p><div class="co-btns">${back}<button class="primary" data-co="replan">🔄 Work it out again from here</button>${stop}</div>`;
+  } else if (done) {
+    const r = CO.r, board = r.board && r.board.length ? andList(r.board) : 'no monsters';
+    h += (CO.last ? coBox(CO.last, 'last', 'Just played') : '');
+    h += CO.mode === 'watch'
+      ? `<p class="co-end">✅ That’s the whole line. End board: <b>${esc(board)}</b>${r.sets.length ? `, plus ${r.sets.length} Set card${r.sets.length > 1 ? 's' : ''}` : ''}.</p>${(r.notes || []).map(x => `<p class="co-trig">${esc(x)}</p>`).join('')}`
+      : `<p class="co-end">${CO.right === quizN ? '🏆' : '✅'} You got <b>${CO.right} of ${quizN}</b> right first time.</p>${CO.wrong.size ? `<p class="co-trig">Missed: step${CO.wrong.size > 1 ? 's' : ''} ${[...CO.wrong].sort((a, b) => a - b).map(k => k + 1).join(', ')}.</p>` : ''}`;
+    h += `<div class="co-btns">${back}<button class="primary" data-co="again">↺ ${CO.mode === 'watch' ? 'Watch again' : 'Try again'}</button><button data-co="${CO.mode === 'watch' ? 'topractice' : 'towatch'}">${CO.mode === 'watch' ? '🎯 Practice it' : '👀 Watch it'}</button><button data-co="stop">✕ Close</button></div>`;
+  } else if (CO.mode === 'watch') {
+    h += (CO.last ? coBox(CO.last, 'last', 'Just played') : '') + coBox(mv, 'next', 'Next');
+    h += `<div class="co-btns">${back}<button class="primary" data-co="next"${CO.busy ? ' disabled' : ''}>Next ▶</button><button data-co="auto">${CO.auto ? '⏸ Pause' : '⏵ Auto'}</button>${stop}</div>`;
+  } else if (isSetMove(mv)) {
+    h += (CO.last ? coBox(CO.last, 'last', 'Just played') : '') + (CO.fb ? `<p class="co-fb ${CO.fb.ok ? 'ok' : 'no'}">${esc(CO.fb.t)}</p>` : '') + coBox(mv, 'next', 'Last step');
+    h += `<div class="co-btns">${back}<button class="primary" data-co="next">Play it ▶</button>${stop}</div>`;
+  } else {
+    if (!CO.opts || CO.opts.k !== CO.k) CO.opts = practiceOptions();
+    const o = CO.opts;
+    h += (CO.last ? coBox(CO.last, 'last', 'Just played') : '') + (CO.fb ? `<p class="co-fb ${CO.fb.ok ? 'ok' : 'no'}">${esc(CO.fb.t)}</p>` : '');
+    h += `<p class="co-q">${o.list.length > 1 ? 'What’s the best move now?' : 'Only one good move here:'}</p><div class="co-opts">${o.list.map((t, i) => `<button data-pq="${i}" class="${o.bad.includes(i) ? 'bad' : ''}">${esc(t)}</button>`).join('')}</div>`;
+    h += `<div class="co-btns">${back}<button data-co="show">💡 Show me</button>${stop}</div>`;
+  }
+  el.innerHTML = h;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-co],[data-pq],[data-coach]'); if (!b || !G) return;
+  const d = b.dataset;
+  if (d.coach) return startCoach(d.coach);
+  if (d.pq != null) return practicePick(+d.pq);
+  if (!CO) return;
+  switch (d.co) {
+    case 'next': return playMove();
+    case 'back': return coachTo(Math.max(0, CO.k - 1));
+    case 'auto': CO.auto = !CO.auto; renderCoach(); if (CO.auto) playMove(); return;
+    case 'stop': stopCoach(); return render();
+    case 'replan': { const mode = CO.mode; stopCoach(); render(); return startCoach(mode); }
+    case 'again': return coachRestart(CO.mode);
+    case 'topractice': return coachRestart('practice');
+    case 'towatch': return coachRestart('watch');
+    case 'show': if (CO.opts) { CO.wrong.add(CO.k); CO.fb = { ok: true, t: 'Here’s the move:' }; playMove(); } return;
+  }
+});
+$('bWatch').onclick = () => startCoach('watch');
+$('bPractice').onclick = () => startCoach('practice');
+
+// ---------- pick your own hand ----------
+let PICK = [];
+function showPicker() {
+  const counts = DATA.deck.main, names = Object.keys(counts), used = {};
+  PICK.forEach(n => used[n] = (used[n] || 0) + 1);
+  openSheet(`<h3>✋ Pick a hand</h3><p class="sub">Tap up to 5 cards, then Start. You go first. Tap a chosen card to take it out.</p>
+    <div class="hp-sel">${PICK.length ? PICK.map((n, i) => `<button data-hp-rm="${i}">${esc(n)} ✕</button>`).join('') : '<span class="sub">No cards chosen yet.</span>'}</div>
+    <div class="opt"><button class="primary" data-hp-go="1"${PICK.length ? '' : ' disabled'}>Start with ${PICK.length} card${PICK.length === 1 ? '' : 's'}</button><button data-hp-same="1">🔁 Same hand again</button><button data-hp-clear="1"${PICK.length ? '' : ' disabled'}>Clear</button><button data-close="1">Close</button></div>
+    <div class="tiles">${names.map((n, i) => { const left = counts[n] - (used[n] || 0); return `<div class="tile${left > 0 && PICK.length < 5 ? '' : ' off'}" data-hp="${i}"><span class="where">${left} left</span>${cardHtml({ code: ID[n], position: POS.FACEUP_ATTACK }, { reveal: true, mine: true })}</div>`; }).join('')}</div>`, true);
+  $('sheetBox').onclick = e => {
+    const t = e.target.closest('[data-hp],[data-hp-rm],[data-hp-go],[data-hp-same],[data-hp-clear]'); if (!t) return;
+    const d = t.dataset;
+    if (d.hp != null) { const n = names[+d.hp]; if (PICK.length < 5 && PICK.filter(x => x === n).length < counts[n]) PICK.push(n); return showPicker(); }
+    if (d.hpRm != null) { PICK.splice(+d.hpRm, 1); return showPicker(); }
+    if (d.hpClear) { PICK = []; return showPicker(); }
+    if (d.hpGo && PICK.length) { stopCoach(); $('result').innerHTML = ''; closeSheet(); return newGame(setupFor(PICK.slice())); }
+    if (d.hpSame) { stopCoach(); $('result').innerHTML = ''; closeSheet(); return newGame(setupFor(G.setup.hand.slice())); }
+  };
+}
+$('bPick').onclick = showPicker;
 
 // ---------- themes ----------
 const THEMES = [
@@ -799,7 +986,7 @@ function buildDeck() {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-card]'); if (!b) return; const c = +b.dataset.card; openSheet(`<h3>${esc(nameOf(c))}</h3>${cardInfoHtml(c)}<button data-close="1">Close</button>`, true); });
 
-window.__sim = { get G() { return G; }, start(hand, field) { const st = setupFor(hand); st.field = field; field.forEach(f => { const i = st.deck.indexOf(f.name); if (i >= 0) st.deck.splice(i, 1); }); closeSheet(); newGame(st); } };   // hooks for automated tests
+window.__sim = { get G() { return G; }, get CO() { return CO; }, board: () => qloc(0, L.MZONE).filter(q => q && q.code).map(q => nameOf(q.code)), start(hand, field) { const st = setupFor(hand); st.field = field; field.forEach(f => { const i = st.deck.indexOf(f.name); if (i >= 0) st.deck.splice(i, 1); }); closeSheet(); newGame(st); } };   // hooks for automated tests
 // ---------- start ----------
 load().then(t => {
   $('status').className = 'status ok';

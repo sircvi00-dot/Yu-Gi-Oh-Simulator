@@ -64,3 +64,21 @@ Then Dark Magician pack, pick/replay hand, mistake tracker, deck odds, Match hel
 - Extra Deck monsters can be dropped on any Monster Zone, even one holding a material (the materials leave first). If that zone isn't free when the engine asks, the first free zone is used.
 - Dragging from the Extra Deck/GY viewer scrolls the board into view if it was off screen.
 - Test hooks: setup.field puts cards on the field at the start; window.__sim.start(hand, field) starts such a duel (t13.py uses it).
+
+## Watch, Practice and Pick hand (fv1-7)
+- crimson-exec.js (global EX): EX.parse(lineSentences) groups Best play's steps into moves (one action you take + the triggers it sets off). EX.make(move, api) answers the engine's prompts for that move: the idle action, cards to pick (by name and where they are), Synchro materials, Bone Archfiend's +1/-1 option, and which triggers to use. Prompts it doesn't plan for get "no"/pass; anything unexpected sets ex.error.
+- index.html: CO holds the Watch/Practice state. advance() asks CO.exe after autoAnswer; onMessage feeds it chain messages so picks at resolution use the right step. playMove() plays one move; coachTo(k) rebuilds the duel to the start of move k (Back).
+- Practice: 3 options per move = the right step + 2 other legal first steps from SV.moves(solverState()). Score = right first time. The Set step isn't quizzed.
+- Pick hand: choose up to 5 Main Deck cards (copies respected), or replay the same hand.
+- While coaching: no drag, no glow, the button row is hidden.
+
+## Rules fixes in the solver (Best play)
+- Synchro: exactly 1 Tuner; a Tuner can't be one of the non-Tuner monsters (the engine refuses it). 3,775 saved lines used this.
+- Red Reign only triggers if it was already in the GY when the DARK Dragon Synchro was summoned.
+- Extra Monster Zone modelled: you get 1; monsters revived from the GY need a Main Monster Zone. The app now puts Extra Deck summons in the Extra Monster Zone first.
+- Crimson Gaia is a Continuous Spell (not a Field Spell): it takes a Spell & Trap Zone.
+- crimson-lines.json re-worked for the 5,413 hands these changed; all 7,041 replay under the fixed solver and 300 sampled lines played cleanly on the engine.
+- The old Crimson app (separate repo) still has these solver mistakes.
+
+## Tests
+- eng/runex.mjs: plays Best play lines through the executor in Node (SAVED=1 uses the saved lines). t14.py (Watch, Back, Practice, random hands, Pick hand), t16.py (Watch on turns 1, 3, 5).
