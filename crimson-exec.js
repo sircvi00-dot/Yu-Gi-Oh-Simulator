@@ -50,7 +50,8 @@ function parse(steps) {
 
 // ---- one move on the engine ----
 // api: { MT, R, A, L, nameOf(code), descText(desc), levels(name) -> levels of your face-up monsters with that name }
-function make(move, api) {
+// opt.last: when several triggers go on a chain together, put this card's trigger on top (the one the opponent can answer)
+function make(move, api, opt = {}) {
   const { MT, R, A, L } = api;
   const LOC = { hand: [L.HAND], deck: [L.DECK], gy: [L.GRAVE], extra: [L.EXTRA], field: [L.MZONE, L.SZONE, 0x100] };
   const ALIAS = { 'Scarred Dragon Archfiend': ['Red Dragon Archfiend'] };
@@ -90,8 +91,9 @@ function make(move, api) {
     }
     if (t === 'select_effectyn') { const tr = findTrig(m.code); if (tr) { tr.used = true; cur = tr; } return { type: R.SELECT_EFFECTYN, yes: !!tr }; }
     if (t === 'select_chain') {
-      const i = m.selects.findIndex(c => findTrig(c.code));
-      if (i >= 0) { const tr = findTrig(m.selects[i].code); tr.used = true; cur = tr; return { type: R.SELECT_CHAIN, index: i }; }
+      const cands = m.selects.map((c, i) => [i, findTrig(c.code)]).filter(x => x[1]);
+      const pick = cands.find(x => !opt.last || x[1].actor !== opt.last) || cands[0];
+      if (pick) { pick[1].used = true; cur = pick[1]; return { type: R.SELECT_CHAIN, index: pick[0] }; }
       return { type: R.SELECT_CHAIN, index: m.forced ? 0 : null };
     }
     if (t === 'select_yesno') return { type: R.SELECT_YESNO, yes: true };

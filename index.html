@@ -162,6 +162,16 @@ body.coaching .ctrls{display:none}
 .hp-sel{display:flex;flex-wrap:wrap;gap:6px;min-height:36px;align-items:center}
 .hp-sel button{font-size:13px;padding:6px 10px;min-height:0}
 .tile.off{opacity:.35}
+/* ---- Match helper: one big step at a time ---- */
+body.matching.hideboard .lp,body.matching.hideboard #board,body.matching.hideboard #hand,body.matching .logbox,body.matching #phase,body.matching #say{display:none}
+.co-big{font-size:21px;font-weight:700;line-height:1.3}
+.co-box.big{padding:12px 14px;border-width:2px}
+.co-box.big .co-trig{font-size:16px;color:var(--text);opacity:.85;margin-top:6px}
+.co-wide{display:grid;gap:8px}
+.co-wide button{font-size:18px;padding:14px;min-height:56px}
+.co-note{margin:0;font-size:14px;color:var(--mute)}
+.hp-mode{display:flex;gap:6px}
+.hp-mode button.on{background:var(--prim);border-color:var(--prim);color:var(--primt)}
 </style>
 </head>
 <body>
@@ -184,6 +194,7 @@ body.coaching .ctrls{display:none}
       <button id="bWatch">👀 Watch</button>
       <button id="bPractice">🎯 Practice</button>
       <button id="bPick">✋ Pick hand</button>
+      <button id="bMatch">⚔️ Match helper</button>
       <button id="bBP">Battle Phase</button>
       <button id="bUndo">↶ Undo</button>
       <button id="bTestHand">Test hand</button>
@@ -210,19 +221,21 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
 // ---------- loading ----------
-let lib, DATA, SYS, SCRIPTS, CARD = {}, ID = {};
+let lib, DATA, SYS, SCRIPTS, CARD = {}, ID = {}, HT = {};
 const IMG = id => 'https://images.ygoprodeck.com/images/cards/' + id + '.jpg';
 const IMG_ALT = id => 'https://wsrv.nl/?url=images.ygoprodeck.com/images/cards/' + id + '.jpg';
 async function load() {
   const t0 = performance.now();
-  const [wasm, data, sys, scripts] = await Promise.all([
+  const [wasm, data, sys, scripts, traps] = await Promise.all([
     fetch('ocgcore.sync.wasm').then(r => { if (!r.ok) throw new Error('engine file missing'); return r.arrayBuffer(); }),
-    fetch('crimson.json').then(r => r.json()), fetch('strings.json').then(r => r.json()), fetch('scripts.json').then(r => r.json())]);
+    fetch('crimson.json').then(r => r.json()), fetch('strings.json').then(r => r.json()), fetch('scripts.json').then(r => r.json()),
+    fetch('handtraps.json').then(r => r.ok ? r.json() : null).catch(() => null)]);
   const t1 = performance.now();
   lib = await createCore({ sync: true, wasmBinary: wasm });
   const t2 = performance.now();
   DATA = data; SYS = sys; SCRIPTS = scripts; ID = data.ids;
   for (const [c, v] of Object.entries(data.cards)) CARD[c] = v;
+  if (traps) { HT = traps.ids; Object.assign(ID, traps.ids); Object.assign(SCRIPTS, traps.scripts); for (const [c, v] of Object.entries(traps.cards)) CARD[c] = v; }   // opponent's hand traps for the Match helper
   return { download: t1 - t0, start: t2 - t1 };
 }
 const nameOf = c => (CARD[c] && CARD[c].n) || ('Card ' + c);
@@ -241,7 +254,7 @@ let CO = null;   // Watch / Practice in progress
 const isTuner = c => CARD[c] && (CARD[c].e.type & 0x1000);
 function makeDuel(setup) {
   const h = lib.createDuel({ flags: OcgDuelMode.MODE_MR5, seed: setup.seed.map(BigInt),
-    team1: { startingLP: 8000, startingDrawCount: 0, drawCountPerTurn: 1 }, team2: { startingLP: 8000, startingDrawCount: 5, drawCountPerTurn: 1 },
+    team1: { startingLP: 8000, startingDrawCount: 0, drawCountPerTurn: 1 }, team2: { startingLP: 8000, startingDrawCount: setup.oppDraw || 5, drawCountPerTurn: 1 },
     cardReader: c => { const d = CARD[c]; return d ? { ...d.e, race: BigInt(d.e.race) } : null; },
     scriptReader: readScript, errorHandler: (t, s) => console.warn('engine', t, s) });
   for (const f of ['constant.lua', 'utility.lua']) lib.loadScript(h, f, SCRIPTS[f]);
@@ -251,6 +264,7 @@ function makeDuel(setup) {
   setup.deck.forEach(n => add(0, n, L.DECK));
   for (const [n, q] of Object.entries(DATA.deck.extra)) for (let i = 0; i < q; i++) add(0, n, L.EXTRA);
   setup.oppDeck.forEach(n => add(1, n, L.DECK));
+  (setup.oppTop || []).forEach(n => add(1, n, L.DECK));   // Match helper: these end up in the opponent's opening hand
   lib.startDuel(h);
   return h;
 }
@@ -281,11 +295,13 @@ function advance() {
     const st = lib.duelProcess(G.h);
     const msgs = lib.duelGetMessage(G.h);
     let prompt = null;
-    for (const m of msgs) { if (onMessage(m)) prompt = m; }
+    for (const m of msgs) { if (onMessage(m)) { prompt = m; G.lastPrompt = m; } }
     if (st === PR.END || G.ended) { G.prompt = null; break; }
     if (st === PR.CONTINUE) continue;
     // waiting for an answer
     if (G.queue.length) { const x = G.queue.shift(); G.resp.push(x); lib.duelSetResponse(G.h, x.r); continue; }
+    if (!prompt) prompt = G.lastPrompt;   // after a rejected answer the engine asks again without resending the question
+    if (G.retry) { G.prompt = prompt; G.pseq = (G.pseq || 0) + 1; break; }   // let you answer it yourself rather than repeat a bad automatic answer
     const auto = autoAnswer(prompt);
     if (auto) { G.resp.push({ r: auto, user: false, idle: false }); lib.duelSetResponse(G.h, auto); continue; }
     const ex = CO && CO.exe && !G.quiet ? CO.exe.answer(prompt) : null;   // Watch/Practice: the line answers for you
@@ -311,10 +327,10 @@ function onMessage(m) {
     case 'summoning': if (m.controller === 0) G.ns = 1; say(`${nameOf(m.code)} is Normal Summoned.`); return false;
     case 'spsummoning': say(`${nameOf(m.code)} is Special Summoned.`); return false;
     case 'flipsummoning': say(`${nameOf(m.code)} is Flip Summoned.`); return false;
-    case 'chaining': G.chain++; if (m.controller === 0) markUsed(m); say(`${nameOf(m.code)} activates${m.chain_size > 1 ? ` (Chain Link ${m.chain_size})` : ''}.`); return false;
+    case 'chaining': G.chain++; (G.links = G.links || []).push({ code: m.code, controller: m.controller, location: m.location }); if (m.controller === 0) markUsed(m); say(`${nameOf(m.code)} activates${m.chain_size > 1 ? ` (Chain Link ${m.chain_size})` : ''}.`); return false;
     case 'chain_negated': case 'chain_disabled': say('That effect was negated.'); return false;
     case 'set': if (m.controller === 0) say(`${nameOf(m.code)} is Set.`); return false;
-    case 'chain_end': G.chain = 0; return false;
+    case 'chain_end': G.chain = 0; G.links = []; return false;
     case 'move': {
       const c = m.card, f = m.from.location, to = m.to.location;
       if (m.to.controller === 0 && to === L.GRAVE && !(f === L.GRAVE && m.from.controller === 0)) (G.gyIn[c] = G.gyIn[c] || []).push(G.turn);
@@ -341,12 +357,31 @@ function onMessage(m) {
 
 // Answers the app gives by itself: anything for the opponent, empty response windows, zones and positions.
 function firstFree(m) {
+  // field_mask is from the asking player's side: low 16 bits = their own zones, high 16 bits = the other player's
   const mask = m.field_mask, out = [];
-  // an Extra Monster Zone is only offered for monsters from the Extra Deck: use it first, so the Main Monster Zones stay free
-  const tryBits = m.player === 0 ? [5, 6, 0, 1, 2, 3, 4, 8, 9, 10, 11, 12, 13] : [21, 22, 16, 17, 18, 19, 20, 24, 25, 26, 27, 28, 29];
-  for (const b of tryBits) { if (mask & (1 << b)) continue; const p = b >= 16 ? 1 : 0, bb = b % 16;
-    out.push({ player: p, location: bb < 8 ? L.MZONE : L.SZONE, sequence: bb < 8 ? bb : bb - 8 }); if (out.length >= (m.count || 1)) break; }
+  for (const b of [5, 6, 0, 1, 2, 3, 4, 8, 9, 10, 11, 12, 13, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27, 28, 29]) {
+    if (mask & (1 << b)) continue; const bb = b % 16;
+    out.push({ player: b >= 16 ? 1 - m.player : m.player, location: bb < 8 ? L.MZONE : L.SZONE, sequence: bb < 8 ? bb : bb - 8 }); if (out.length >= (m.count || 1)) break; }
   return out;
+}
+// Match helper: when you say an effect got negated, the stand-in opponent negates it with that card
+const sameName = (code, name) => nameOf(code) === name || (name === 'Scarred Dragon Archfiend' && nameOf(code) === 'Red Dragon Archfiend');
+function negAnswer(m, t) {
+  const N = G.neg, links = G.links || [], top = links[links.length - 1];
+  const isT = c => c && c.controller === 0 && sameName(c.code, N.name);
+  if (t === 'select_chain' && !N.done) {
+    const want = HT[N.by], onMon = N.by === 'Infinite Impermanence' || N.by === 'Effect Veiler';
+    // Impermanence/Veiler only work on a face-up monster on the field, whose effect is on the chain
+    let i = (onMon ? links.some(c => isT(c) && c.location === L.MZONE) : isT(top)) ? m.selects.findIndex(c => c.code === want) : -1;
+    if (i < 0 && isT(top)) { i = m.selects.findIndex(c => c.code === HT['Something else']); if (i >= 0) N.fallback = true; }
+    if (i < 0) return null;
+    N.done = true; return { type: R.SELECT_CHAIN, index: i };
+  }
+  if (t === 'select_card' && N.done) {
+    const i = m.selects.findIndex(c => c.controller === 0 && sameName(c.code, N.name));
+    if (i >= 0) { N.targeted = true; return { type: R.SELECT_CARD, indicies: [i] }; }
+  }
+  return null;
 }
 function autoAnswer(m) {
   if (!m) return null;
@@ -358,6 +393,7 @@ function autoAnswer(m) {
   if (t === 'sort_card' || t === 'sort_chain') return { type: R.SORT_CARD, order: null };
   if (t === 'select_counter') { const cs = m.cards.map(() => 0); let left = m.count; m.cards.forEach((c, i) => { const k = Math.min(left, c.count); cs[i] = k; left -= k; }); return { type: R.SELECT_COUNTER, counters: cs }; }
   if (t === 'rock_paper_scissors') return { type: R.ROCK_PAPER_SCISSORS, value: 1 };
+  if (m.player === 1 && G.neg && !G.neg.targeted) { const nx = negAnswer(m, t); if (nx) return nx; }
   if (t === 'select_chain' && (m.player === 1 || (!m.selects.length && !m.forced))) return { type: R.SELECT_CHAIN, index: null };
   // like Master Duel: don't stop at quiet moments (phase changes, after a summon) just because a Quick-Play could be used;
   // still ask for triggers and when something is being activated
@@ -382,7 +418,7 @@ function oppAnswer(m, t) {   // the stand-in opponent does nothing
 }
 
 // ---------- reading the board ----------
-const QF = Q.CODE | Q.POSITION | Q.LEVEL | Q.ATTACK | Q.DEFENSE;
+const QF = Q.CODE | Q.POSITION | Q.LEVEL | Q.ATTACK | Q.DEFENSE | Q.STATUS;
 const qloc = (p, loc) => { try { return lib.duelQueryLocation(G.h, { flags: QF, controller: p, location: loc }); } catch (e) { return []; } };
 const qcount = (p, loc) => lib.duelQueryCount(G.h, p, loc);
 const LOCWORD = { [L.HAND]: 'Hand', [L.MZONE]: 'Field', [L.SZONE]: 'Field', [L.GRAVE]: 'GY', [L.REMOVED]: 'Banished', [L.EXTRA]: 'Extra Deck', [L.DECK]: 'Deck' };
@@ -745,6 +781,9 @@ function solverState() {
   qloc(0, L.MZONE).forEach((q, i) => { if (!q || !q.code || q.position & POS.FACEDOWN) return; const n = nameOf(q.code); if (SV.C[n]) s.m.push({ n, lv: q.level || SV.C[n][0], z: i >= 5 ? 1 : 0 }); });
   qloc(0, L.SZONE).forEach((q, i) => { if (!q || !q.code) return; const n = nameOf(q.code); if (!SV.C[n]) return; if (n === 'Crimson Gaia' && !(q.position & POS.FACEDOWN)) s.fs = n; else if (i < 5) s.st.push(n); });
   const ord = (o, ref) => { const r = {}; Object.keys(ref).forEach(n => { if (o[n] != null) r[n] = o[n]; }); return r; };
+  // a monster negated by Impermanence/Veiler can't use its effects on the field this turn
+  const NEGF = { 'Crimson Resonator': ['crim2'], 'Bone Archfiend': ['bone2'], 'Hot Red Dragon Archfiend Bane': ['bane'] };
+  qloc(0, L.MZONE).forEach(q => { if (q && q.code && (q.status & 1) && !(q.position & POS.FACEDOWN)) (NEGF[nameOf(q.code)] || []).forEach(f => s.o[f] = 1); });
   s.d = ord(s.d, SV.DECK); s.x = ord(s.x, SV.EXTRA);
   return s;
 }
@@ -788,7 +827,7 @@ function findBest(cb) {
     const r = SV.solveMix(start, { cap: 40000, ms: 3500 });
     done(r, `From your current board. I tried ${r.nodes.toLocaleString()} positions${r.complete ? ' (every possible line)' : ''}.`);
   }, 60);
-  const opening = G.turn === 1 && !G.resp.some(x => x.idle);
+  const opening = G.turn === 1 && !G.resp.some(x => x.idle) && start.h.length <= 5;   // saved lines are for 5-card opening hands
   if (!opening) return live();
   loadLines().then(Lj => {
     if (!Lj) return live();
@@ -813,7 +852,7 @@ const isSetMove = mv => !!(mv && mv.main.sets);
 function startCoach(mode) {
   if (!myMove()) return toast('Watch and Practice start when it’s your move in your Main Phase.');
   CO = null; clearTimeout(CO_T);
-  openSheet(`<h3>${mode === 'watch' ? '👀 Watch' : '🎯 Practice'}</h3><p class="sub">Working out the best line…</p>`, true);
+  openSheet(`<h3>${{ watch: '👀 Watch', practice: '🎯 Practice', match: '⚔️ Match helper' }[mode]}</h3><p class="sub">Working out the best line…</p>`, true);
   const g = G;
   findBest(r => {
     if (G !== g) return;
@@ -822,7 +861,8 @@ function startCoach(mode) {
     const P = EX.parse(line);
     if (P.error) return openSheet(`<h3>Can’t play this one yet</h3><p class="sub">${esc(P.error)}</p><button data-close="1">Close</button>`, true);
     closeSheet();
-    CO = { mode, moves: P.moves, k: 0, marks: [G.resp.length], r, auto: false, exe: null, right: 0, wrong: new Set(), fb: null, opts: null, err: null, last: null, busy: false };
+    CO = { mode, moves: P.moves, k: 0, marks: [G.resp.length], r, auto: false, exe: null, right: 0, wrong: new Set(), fb: null, opts: null, err: null, last: null, busy: false,
+      hist: [], showBoard: false, note: null, needPlan: false, planning: false };
     render();
   });
 }
@@ -873,7 +913,9 @@ function practicePick(i) {
 const coBox = (mv, cls, tag) => `<div class="co-box ${cls}"><span class="co-tag">${tag}</span>${esc(mv.main.text)}${mv.trigs.map(t => `<div class="co-trig">↳ ${esc(t.text)}</div>`).join('')}</div>`;
 function renderCoach() {
   const el = $('coach'); if (!el) return;
+  document.body.classList.toggle('matching', !!CO && CO.mode === 'match');
   if (!CO) { el.innerHTML = ''; return; }
+  if (CO.mode === 'match') return renderMatch(el);
   const n = CO.moves.length, done = CO.k >= n, mv = CO.moves[CO.k], quizN = CO.moves.filter(m => !isSetMove(m)).length;
   $('say').textContent = CO.mode === 'watch' ? 'Watching Best play on the real engine.' : 'Practice: pick the move Best play makes.';
   let h = `<div class="co-h"><b>${CO.mode === 'watch' ? '👀 Watch' : '🎯 Practice'}</b><span>${done ? 'Finished' : `Step ${CO.k + 1} of ${n}`}${CO.mode === 'practice' ? ` · ✓ ${CO.right} of ${quizN}` : ''}</span></div>`;
@@ -903,8 +945,10 @@ function renderCoach() {
   el.innerHTML = h;
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-co],[data-pq],[data-coach]'); if (!b || !G) return;
+  const b = e.target.closest('[data-co],[data-pq],[data-coach],[data-negfx],[data-negby]'); if (!b || !G) return;
   const d = b.dataset;
+  if (d.negfx != null) return CO && matchNeg(negEffects(CO.moves[CO.k])[+d.negfx]);
+  if (d.negby != null) return CO && negPlay(CO.negFx, NEGBY[+d.negby]);
   if (d.coach) return startCoach(d.coach);
   if (d.pq != null) return practicePick(+d.pq);
   if (!CO) return;
@@ -913,36 +957,127 @@ document.addEventListener('click', e => {
     case 'back': return coachTo(Math.max(0, CO.k - 1));
     case 'auto': CO.auto = !CO.auto; renderCoach(); if (CO.auto) playMove(); return;
     case 'stop': stopCoach(); return render();
-    case 'replan': { const mode = CO.mode; stopCoach(); render(); return startCoach(mode); }
+    case 'replan': { if (CO.mode === 'match') { CO.err = null; CO.needPlan = true; return maybePlan(); } const mode = CO.mode; stopCoach(); render(); return startCoach(mode); }
+    case 'mdone': return matchDone();
+    case 'mneg': return matchNeg();
+    case 'mback': return matchBack();
+    case 'board': CO.showBoard = !CO.showBoard; document.body.classList.toggle('hideboard', !CO.showBoard); return renderCoach();
+    case 'mnew': return showPicker('match');
     case 'again': return coachRestart(CO.mode);
     case 'topractice': return coachRestart('practice');
     case 'towatch': return coachRestart('watch');
     case 'show': if (CO.opts) { CO.wrong.add(CO.k); CO.fb = { ok: true, t: 'Here’s the move:' }; playMove(); } return;
   }
 });
+
+// ---------- Match helper: one big step at a time during a real match ----------
+function renderMatch(el) {
+  document.body.classList.toggle('hideboard', !CO.showBoard);
+  const n = CO.moves.length, done = CO.k >= n, mv = CO.moves[CO.k];
+  let h = `<div class="co-h"><b>⚔️ Match</b><span>${CO.planning ? 'Working…' : done ? 'Done' : `Step ${CO.k + 1} of ${n}`}</span></div>`;
+  if (CO.note) h += `<p class="co-note">${esc(CO.note)}</p>`;
+  if (CO.planning) h += `<div class="co-box big"><div class="co-big">Working out a new plan…</div></div>`;
+  else if (CO.err) h += `<p class="co-err">⚠️ ${esc(CO.err)}</p><div class="co-wide"><button class="primary" data-co="replan">🔄 Work it out again</button></div>`;
+  else if (CO.needPlan) h += `<div class="co-box big"><div class="co-big">Answer the question on screen first.</div></div>`;
+  else if (done) { const r = CO.r, board = r.board && r.board.length ? andList(r.board) : 'no monsters';
+    h += `<div class="co-box big"><div class="co-big">✅ ${n ? 'Combo done.' : 'Nothing more to do.'} End your turn.</div><div class="co-trig">End board: ${esc(board)}.</div>${(r.notes || []).map(x => `<div class="co-trig">${esc(x)}</div>`).join('')}</div>`; }
+  else h += `<div class="co-box big next"><div class="co-big">${esc(mv.main.text)}</div>${mv.trigs.map(t => `<div class="co-trig">↳ ${esc(t.text)}</div>`).join('')}</div>
+    <div class="co-wide"><button class="primary" data-co="mdone"${CO.busy ? ' disabled' : ''}>✅ Done</button><button data-co="mneg">🚫 Got negated</button></div>`;
+  h += `<div class="co-btns"><button data-co="mback"${CO.hist.length ? '' : ' disabled'}>◀ Back</button><button data-co="board">${CO.showBoard ? 'Hide board' : '👁 Board'}</button><button data-co="mnew">✋ New hand</button><button data-co="stop">✕ End</button></div>`;
+  el.innerHTML = h;
+  if (CO.needPlan && !CO.planning && myMove()) setTimeout(maybePlan, 0);
+}
+function matchSnap() { CO.hist.push({ mark: G.resp.length, moves: CO.moves, k: CO.k, r: CO.r, last: CO.last, note: CO.note }); }
+function matchDone() { if (!CO || CO.busy || CO.planning || CO.k >= CO.moves.length) return; matchSnap(); CO.note = null; playMove(); }
+function matchBack() {
+  if (!CO || CO.busy || !CO.hist.length) return;
+  const h = CO.hist.pop();
+  Object.assign(CO, { moves: h.moves, k: h.k, r: h.r, last: h.last, note: h.note, err: null, needPlan: false, planning: false });
+  closeSheet(); newGame(G.setup, G.resp.slice(0, h.mark));
+}
+// the effects in this step that the opponent could negate
+function negEffects(mv) {
+  const out = [], a = mv.main.acts[0];
+  const proc = a && a.key === 'ss_or_act' && G.prompt && (G.prompt.special_summons || []).some(c => nameOf(c.code) === a.name && c.location === L.HAND);   // its own summon rule, not an effect
+  if (a && (a.key === 'activates' || (a.key === 'ss_or_act' && !proc))) out.push(a.name);
+  mv.trigs.forEach(t => { if (!out.includes(t.actor)) out.push(t.actor); });
+  return out;
+}
+const NEGBY = ['Ash Blossom & Joyous Spring', 'Infinite Impermanence', 'Effect Veiler', 'Something else'];
+function matchNeg(fx) {
+  if (!CO || CO.busy || CO.planning || CO.k >= CO.moves.length) return;
+  const list = negEffects(CO.moves[CO.k]);
+  if (!list.length) return toast('This step has no effect to negate. Tap Done if it worked.');
+  if (fx == null && list.length === 1) fx = list[0];
+  if (fx == null) return openSheet(`<h3>🚫 Which effect got negated?</h3><div class="opt">${list.map((n, i) => `<button class="primary" data-negfx="${i}">${esc(n)}</button>`).join('')}<button data-close="1">Cancel</button></div>`, true);
+  CO.negFx = fx;
+  openSheet(`<h3>🚫 What negated ${esc(fx)}?</h3><div class="opt">${NEGBY.map((n, i) => `<button class="primary" data-negby="${i}">${esc(n)}</button>`).join('')}<button data-close="1">Cancel</button></div>`, true);
+}
+// play the step with the opponent negating that effect, then work out a new plan from the real board
+function negPlay(fx, by) {
+  closeSheet();
+  if (!CO || CO.busy || !myMove()) return;
+  matchSnap();
+  const mv = CO.moves[CO.k];
+  G.neg = { name: fx, by, done: false, targeted: false, fallback: false };
+  CO.exe = EX.make(mv, exApi, { last: fx });   // the negated trigger goes on top of the chain, where the opponent answered it
+  const r = CO.exe.answer(G.prompt);
+  if (!r) { G.neg = null; CO.hist.pop(); return coachFail(CO.exe.error); }
+  CO.busy = true;
+  respond(r, false, true);
+  if (!CO) return;
+  const N = G.neg; G.neg = null; CO.exe = null; CO.busy = false; CO.last = mv;
+  if (!N.done) { CO.k++; CO.note = by === 'Something else' ? `${fx}’s effect can’t be negated here by the rules, so I played the step as normal. Tap Back if that’s wrong.` : `By the rules, ${by} can’t negate ${fx} here, so I played the step as normal. Tap Back if that’s wrong.`; return renderCoach(); }
+  CO.note = N.fallback && by !== 'Something else' ? `${fx}’s effect was negated. (By the rules ${by} can’t negate it there, so I counted it as a different card.) New plan:`
+    : `${fx}’s effect was negated${by === 'Something else' ? '' : ` by ${by}`}. New plan:`;
+  CO.needPlan = true; renderCoach();
+}
+function maybePlan() {
+  if (!CO || !CO.needPlan || CO.planning || !myMove()) return;
+  CO.needPlan = false; CO.planning = true; renderCoach();
+  const g = G;
+  findBest(r => {
+    if (!CO || G !== g) return;
+    CO.planning = false;
+    const P = EX.parse(lineOf(r));
+    if (P.error) { CO.err = P.error; return renderCoach(); }
+    CO.moves = P.moves; CO.k = 0; CO.r = r; renderCoach();
+  });
+}
+function startMatch(hand) {
+  stopCoach(); $('result').innerHTML = ''; closeSheet();
+  // the stand-in opponent holds 3 of each hand trap, so it can negate whatever you tell it to
+  const st = setupFor(hand); st.oppTop = [1, 2, 3].flatMap(() => Object.keys(HT)); st.oppDraw = st.oppTop.length; newGame(st);
+  startCoach('match');
+}
 $('bWatch').onclick = () => startCoach('watch');
 $('bPractice').onclick = () => startCoach('practice');
 
 // ---------- pick your own hand ----------
-let PICK = [];
-function showPicker() {
+let PICK = [], PICKMAX = 5;
+function showPicker(mode = 'hand') {
+  const match = mode === 'match', max = match ? PICKMAX : 5;
+  if (PICK.length > max) PICK = PICK.slice(0, max);
   const counts = DATA.deck.main, names = Object.keys(counts), used = {};
   PICK.forEach(n => used[n] = (used[n] || 0) + 1);
-  openSheet(`<h3>✋ Pick a hand</h3><p class="sub">Tap up to 5 cards, then Start. You go first. Tap a chosen card to take it out.</p>
+  openSheet(`<h3>${match ? '⚔️ Match helper' : '✋ Pick a hand'}</h3><p class="sub">${match ? 'Tap the cards in your hand, then Go. I’ll give you one step at a time.' : 'Tap up to 5 cards, then Start. You go first. Tap a chosen card to take it out.'}</p>
+    ${match ? `<div class="hp-mode"><button data-hp-max="5" class="${max === 5 ? 'on' : ''}">Going first · 5</button><button data-hp-max="6" class="${max === 6 ? 'on' : ''}">Going second · 6</button></div>` : ''}
     <div class="hp-sel">${PICK.length ? PICK.map((n, i) => `<button data-hp-rm="${i}">${esc(n)} ✕</button>`).join('') : '<span class="sub">No cards chosen yet.</span>'}</div>
-    <div class="opt"><button class="primary" data-hp-go="1"${PICK.length ? '' : ' disabled'}>Start with ${PICK.length} card${PICK.length === 1 ? '' : 's'}</button><button data-hp-same="1">🔁 Same hand again</button><button data-hp-clear="1"${PICK.length ? '' : ' disabled'}>Clear</button><button data-close="1">Close</button></div>
-    <div class="tiles">${names.map((n, i) => { const left = counts[n] - (used[n] || 0); return `<div class="tile${left > 0 && PICK.length < 5 ? '' : ' off'}" data-hp="${i}"><span class="where">${left} left</span>${cardHtml({ code: ID[n], position: POS.FACEUP_ATTACK }, { reveal: true, mine: true })}</div>`; }).join('')}</div>`, true);
+    <div class="opt"><button class="primary" data-hp-go="1"${PICK.length ? '' : ' disabled'}>${match ? `Go ▶ (${PICK.length} of ${max})` : `Start with ${PICK.length} card${PICK.length === 1 ? '' : 's'}`}</button>${match ? '' : '<button data-hp-same="1">🔁 Same hand again</button>'}<button data-hp-clear="1"${PICK.length ? '' : ' disabled'}>Clear</button><button data-close="1">Close</button></div>
+    <div class="tiles">${names.map((n, i) => { const left = counts[n] - (used[n] || 0); return `<div class="tile${left > 0 && PICK.length < max ? '' : ' off'}" data-hp="${i}"><span class="where">${left} left</span>${cardHtml({ code: ID[n], position: POS.FACEUP_ATTACK }, { reveal: true, mine: true })}</div>`; }).join('')}</div>`, true);
   $('sheetBox').onclick = e => {
-    const t = e.target.closest('[data-hp],[data-hp-rm],[data-hp-go],[data-hp-same],[data-hp-clear]'); if (!t) return;
+    const t = e.target.closest('[data-hp],[data-hp-rm],[data-hp-go],[data-hp-same],[data-hp-clear],[data-hp-max]'); if (!t) return;
     const d = t.dataset;
-    if (d.hp != null) { const n = names[+d.hp]; if (PICK.length < 5 && PICK.filter(x => x === n).length < counts[n]) PICK.push(n); return showPicker(); }
-    if (d.hpRm != null) { PICK.splice(+d.hpRm, 1); return showPicker(); }
-    if (d.hpClear) { PICK = []; return showPicker(); }
-    if (d.hpGo && PICK.length) { stopCoach(); $('result').innerHTML = ''; closeSheet(); return newGame(setupFor(PICK.slice())); }
+    if (d.hp != null) { const n = names[+d.hp]; if (PICK.length < max && PICK.filter(x => x === n).length < counts[n]) PICK.push(n); return showPicker(mode); }
+    if (d.hpRm != null) { PICK.splice(+d.hpRm, 1); return showPicker(mode); }
+    if (d.hpClear) { PICK = []; return showPicker(mode); }
+    if (d.hpMax) { PICKMAX = +d.hpMax; return showPicker(mode); }
+    if (d.hpGo && PICK.length) { if (match) return startMatch(PICK.slice()); stopCoach(); $('result').innerHTML = ''; closeSheet(); return newGame(setupFor(PICK.slice())); }
     if (d.hpSame) { stopCoach(); $('result').innerHTML = ''; closeSheet(); return newGame(setupFor(G.setup.hand.slice())); }
   };
 }
-$('bPick').onclick = showPicker;
+$('bPick').onclick = () => showPicker('hand');
+$('bMatch').onclick = () => showPicker('match');
 
 // ---------- themes ----------
 const THEMES = [
@@ -986,7 +1121,7 @@ function buildDeck() {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-card]'); if (!b) return; const c = +b.dataset.card; openSheet(`<h3>${esc(nameOf(c))}</h3>${cardInfoHtml(c)}<button data-close="1">Close</button>`, true); });
 
-window.__sim = { get G() { return G; }, get CO() { return CO; }, board: () => qloc(0, L.MZONE).filter(q => q && q.code).map(q => nameOf(q.code)), start(hand, field) { const st = setupFor(hand); st.field = field; field.forEach(f => { const i = st.deck.indexOf(f.name); if (i >= 0) st.deck.splice(i, 1); }); closeSheet(); newGame(st); } };   // hooks for automated tests
+window.__sim = { get G() { return G; }, get CO() { return CO; }, deckNames: () => Object.keys(DATA.deck.main), deckCount: n => DATA.deck.main[n], handNames: () => qloc(0, L.HAND).filter(q => q && q.code).map(q => nameOf(q.code)), board: () => qloc(0, L.MZONE).filter(q => q && q.code).map(q => nameOf(q.code)), start(hand, field) { const st = setupFor(hand); st.field = field; field.forEach(f => { const i = st.deck.indexOf(f.name); if (i >= 0) st.deck.splice(i, 1); }); closeSheet(); newGame(st); } };   // hooks for automated tests
 // ---------- start ----------
 load().then(t => {
   $('status').className = 'status ok';

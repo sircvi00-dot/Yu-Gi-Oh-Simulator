@@ -82,3 +82,11 @@ Then Dark Magician pack, pick/replay hand, mistake tracker, deck odds, Match hel
 
 ## Tests
 - eng/runex.mjs: plays Best play lines through the executor in Node (SAVED=1 uses the saved lines). t14.py (Watch, Back, Practice, random hands, Pick hand), t16.py (Watch on turns 1, 3, 5).
+
+## Match helper (fv1-8)
+- ⚔️ Match helper: tap your hand (5 going first, 6 going second), Go. One big step at a time with ✅ Done and 🚫 Got negated. The board is hidden (👁 Board shows it). ◀ Back undoes the last Done/negation (CO.hist snapshots + replay).
+- Got negated: pick the effect (if the step has more than one) and what negated it: Ash Blossom, Infinite Impermanence, Effect Veiler or Something else. The step is played on the engine with the stand-in opponent really activating that card (handtraps.json: the 3 real cards + "Something else", a stand-in that negates the effect it answers). Then Best play works out a new plan from the real board.
+- Rules kept: Ash only answers the effect right on top of the chain and only for Deck/draw effects (once per turn); Impermanence/Veiler only hit a face-up monster on the field whose effect is on the chain. If the named card can't, the stand-in is used and the note says so. When several triggers chain together, the negated one is put on top (EX.make opt.last).
+- Opponent in match mode holds 3 of each (setup.oppTop, setup.oppDraw). Monsters negated this turn (status bit 1) can't use their field effects in the new plan (crim2, bone2, bane).
+- Fixes: zone answers now read field_mask from the asking player's side (the opponent placing Impermanence used to fail). After a rejected answer the question is shown to you instead of crashing.
+- Tests: t17.py (random hands, random negations, Back), t18.py (screenshots).
