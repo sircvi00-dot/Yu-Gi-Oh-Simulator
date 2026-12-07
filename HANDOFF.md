@@ -48,7 +48,19 @@ Crimson Powerforce running on the real EDOPro engine in the browser. Result in t
 - Quiet chain windows (no chain active, no triggers, not forced) are auto-passed like Master Duel, so Quick-Plays in hand
   don't stop every phase. Triggers and responses to activations still ask.
 
+## Fixes (cache ygo-sim-fv1-5)
+- Extra Deck / GY viewer: cards with a summon action glow (.tile.dragok, data-xk = loc:seq) and can be dragged onto a
+  Monster Zone or Extra Monster Zone; the viewer closes while dragging.
+- Tapping a card in the GY / Extra viewer shows it with "◀ Back to GY/Extra Deck".
+- openSheet() always clears sheetBox.onclick; the card-pick prompts re-attach their handler after every redraw
+  (a stale handler used to fire on later sheets).
+
 ## Next (from the plan)
 Phase 2: split into shell + deck packs, carry over Crimson/Dark Magician/Blue-Eyes features (any-hand walkthroughs,
 Next turn, Best play, Line picker, Styles, Learn, narrator, Ask Claude, bigger cards, picture backup).
 Then Dark Magician pack, pick/replay hand, mistake tracker, deck odds, Match helper, hand-trap what-if.
+
+## Fix (fv1-6): Extra Deck drops
+- Extra Deck monsters can be dropped on any Monster Zone, even one holding a material (the materials leave first). If that zone isn't free when the engine asks, the first free zone is used.
+- Dragging from the Extra Deck/GY viewer scrolls the board into view if it was off screen.
+- Test hooks: setup.field puts cards on the field at the start; window.__sim.start(hand, field) starts such a duel (t13.py uses it).

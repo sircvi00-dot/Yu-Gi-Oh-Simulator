@@ -1,5 +1,5 @@
 // Yu-Gi-Oh Simulator FV1: works offline after the first visit.
-const SHELL = "ygo-sim-fv1-4", RUNTIME = "ygo-sim-pics-1";
+const SHELL = "ygo-sim-fv1-6", RUNTIME = "ygo-sim-pics-1";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png",
   "engine.js", "chunk-6GYI7QPM.js", "chunk-L5TW24SS.js", "ocgcore.sync-VACWSK37.js", "ocgcore.sync.wasm",
   "crimson.json", "strings.json", "scripts.json", "crimson-solver.js", "crimson-lines.json"];

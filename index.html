@@ -115,6 +115,7 @@ details.logbox ol{margin:6px 0 0;padding-left:22px;max-height:260px;overflow:aut
 .tile .where{position:absolute;top:-1px;right:-1px;background:var(--title);color:#140f05;font-size:10px;border-radius:0 5px 0 5px;padding:0 4px;z-index:3}
 .tile .tick{position:absolute;top:2px;left:2px;background:var(--sel);color:#06101f;border-radius:50%;width:20px;height:20px;font-size:13px;display:none;align-items:center;justify-content:center;z-index:3}
 .tile.sel .tick{display:flex}
+.tile.dragok{touch-action:none;box-shadow:0 0 0 3px var(--glow),0 0 12px var(--glow);border-radius:6px}
 .opt{display:grid;gap:6px}
 .opt button{text-align:left}
 .ctext{font-size:14px;white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:8px;margin:0}
@@ -216,6 +217,7 @@ function makeDuel(setup) {
   for (const f of ['constant.lua', 'utility.lua']) lib.loadScript(h, f, SCRIPTS[f]);
   const add = (team, name, loc) => lib.duelNewCard(h, { team, duelist: 0, code: ID[name], controller: team, location: loc, sequence: 0, position: POS.FACEDOWN_DEFENSE });
   setup.hand.forEach(n => add(0, n, L.HAND));
+  (setup.field || []).forEach(f => lib.duelNewCard(h, { team: 0, duelist: 0, code: ID[f.name], controller: 0, location: f.loc ?? L.MZONE, sequence: f.seq, position: f.pos ?? POS.FACEUP_ATTACK }));
   setup.deck.forEach(n => add(0, n, L.DECK));
   for (const [n, q] of Object.entries(DATA.deck.extra)) for (let i = 0; i < q; i++) add(0, n, L.EXTRA);
   setup.oppDeck.forEach(n => add(1, n, L.DECK));
@@ -483,17 +485,23 @@ $('hand').addEventListener('pointerdown', e => {
   const cd = e.target.closest('.cd[data-k]'); if (!cd || !G || !G.prompt || MT.get(G.prompt.type) !== 'select_idlecmd' || $('sheet').classList.contains('on')) return;
   drag = { x: e.clientX, y: e.clientY, key: cd.dataset.k, cd, on: false, id: e.pointerId };
 });
+$('sheetBox').addEventListener('pointerdown', e => {
+  const tl = e.target.closest('.tile.dragok[data-xk]'); if (!tl || !G || !G.prompt || MT.get(G.prompt.type) !== 'select_idlecmd') return;
+  drag = { x: e.clientX, y: e.clientY, key: tl.dataset.xk, cd: tl, on: false, id: e.pointerId, pile: true };
+});
 window.addEventListener('pointermove', e => {
   if (!drag || e.pointerId !== drag.id) return;
   if (!drag.on) {
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 10) return;
-    const seq = +drag.key.split(':')[1], q = qloc(0, L.HAND)[seq]; if (!q) { drag = null; return; }
-    drag.on = true; drag.code = q.code;
+    const [dl, seq] = drag.key.split(':').map(Number), q = qloc(0, dl)[seq]; if (!q) { drag = null; return; }
+    drag.on = true; drag.code = q.code; drag.loc = dl;
+    if (drag.pile) { closeSheet(); const r = $('board').getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) $('board').scrollIntoView({ block: 'start' }); }   // get the viewer out of the way and the board in view
     drag.img = document.createElement('div'); drag.img.className = 'dragimg'; drag.img.innerHTML = cardHtml({ code: q.code, position: POS.FACEUP_ATTACK }, { mine: true }); document.body.appendChild(drag.img);
     drag.cd.style.opacity = '.35';
-    const want = isMonsterCode(q.code) ? 'm' : 's';
+    const want = isMonsterCode(q.code) || dl === L.EXTRA ? 'm' : 's';
     document.querySelectorAll('.z[data-zone]').forEach(z => { const [k, n] = z.dataset.zone.split(':'); const empty = !z.querySelector('.cd');
-      if (k === want && empty && (want === 'm' ? +n < 5 : (+n < 5 || isFieldSpell(q.code)))) z.classList.add('drop'); });
+      // Extra Deck monsters may also go where a material is now: the materials leave the field first
+      if (k === want && (want === 'm' ? (dl === L.EXTRA || (empty && +n < 5)) : (empty && (+n < 5 || isFieldSpell(q.code))))) z.classList.add('drop'); });
   }
   drag.img.style.left = e.clientX + 'px'; drag.img.style.top = e.clientY + 'px';
   const over = document.elementFromPoint(e.clientX, e.clientY); const z = over && over.closest('.z.drop');
@@ -515,7 +523,7 @@ function endDrag(e, cancelled) {
 window.addEventListener('pointerup', e => endDrag(e, false));
 window.addEventListener('pointercancel', e => endDrag(e, true));
 function dropOn(key, code, zone, ok) {
-  const [k, n] = zone.split(':'); const mon = isMonsterCode(code), name = nameOf(code);
+  const [k, n] = zone.split(':'); const mon = isMonsterCode(code) || +key.split(':')[0] === L.EXTRA, name = nameOf(code);
   if (mon && k === 's') return toast('Monsters go in the Monster Zones.');
   if (!mon && k === 'm') return toast('Spells and Traps go in the Spell & Trap Zones.');
   if (!ok) return toast(mon && +n >= 5 ? 'Only Extra Deck monsters can go in the Extra Monster Zones.' : 'That zone is already taken.');
@@ -537,7 +545,7 @@ function dropOn(key, code, zone, ok) {
 
 // ---------- sheets ----------
 let sheetIsInfo = false;
-function openSheet(html, info) { $('sheetBox').innerHTML = html; $('sheet').classList.add('on'); sheetIsInfo = !!info; }
+function openSheet(html, info) { $('sheetBox').onclick = null; $('sheetBox').innerHTML = html; $('sheet').classList.add('on'); sheetIsInfo = !!info; }
 function closeSheet() { $('sheet').classList.remove('on'); sheetIsInfo = false; }
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet') && sheetIsInfo) closeSheet(); });
 const tileHtml = (c, i, sel, extra = '') => `<div class="tile${sel ? ' sel' : ''}" data-i="${i}"><span class="tick">✓</span><span class="where">${LOCWORD[c.location] || ''}</span>${cardHtml({ code: c.code, position: POS.FACEUP_ATTACK }, { reveal: true, mine: true })}${extra}</div>`;
@@ -555,9 +563,13 @@ function showPile(which) {
   if (which === 'deck') { openSheet(`<h3>Deck</h3><p class="sub">${qcount(0, L.DECK)} cards. The order is hidden.</p><button data-close="1">Close</button>`, true); return; }
   const cards = qloc(0, loc).map((q, s) => q && q.code ? { ...q, location: loc, sequence: s } : null).filter(Boolean);
   const acts = idleActions().map((a, k) => ({ ...a, k }));
-  openSheet(`<h3>${which === 'gy' ? 'Your GY' : 'Extra Deck'}</h3><div class="tiles">${cards.map((c, i) => tileHtml(c, i, false)).join('') || '<p class="sub">Empty.</p>'}</div>
+  const canKey = new Set(acts.filter(a => a.c.location === loc && (a.action === A.SELECT_SPECIAL_SUMMON || (a.action === A.SELECT_ACTIVATE && /Special Summon/i.test(a.label)))).map(a => keyOf(a.c)));
+  const tip = canKey.size ? '<p class="sub">Glowing cards can be summoned: drag one up onto a Monster Zone, or use the buttons below.</p>' : '';
+  openSheet(`<h3>${which === 'gy' ? 'Your GY' : 'Extra Deck'}</h3>${tip}<div class="tiles">${cards.map((c, i) => { const k = keyOf(c); return canKey.has(k) ? tileHtml(c, i, false).replace('<div class="tile', `<div data-xk="${k}" class="dragok tile`) : tileHtml(c, i, false); }).join('') || '<p class="sub">Empty.</p>'}</div>
     <div class="opt">${acts.filter(a => a.c.location === loc).map(a => `<button class="primary" data-act="${a.k}">${esc(nameOf(a.c.code))} · ${esc(a.label)}</button>`).join('')}<button data-close="1">Close</button></div>`, true);
-  $('sheetBox').querySelectorAll('.tile').forEach(el => el.onclick = () => openSheet(`<h3>${esc(nameOf(cards[+el.dataset.i].code))}</h3>${cardInfoHtml(cards[+el.dataset.i].code)}<button data-close="1">Close</button>`, true));
+  // reading a card keeps your place: Back returns to this list
+  const word = which === 'gy' ? 'GY' : 'Extra Deck';
+  $('sheetBox').querySelectorAll('.tile').forEach(el => el.onclick = () => !justDragged && openSheet(`<h3>${esc(nameOf(cards[+el.dataset.i].code))}</h3>${cardInfoHtml(cards[+el.dataset.i].code)}<div class="opt"><button class="primary" data-back-pile="${which}">◀ Back to ${word}</button><button data-close="1">Close</button></div>`, true));
 }
 let pick = [], pickFor = -1;
 const promptSheet = html => openSheet(html + '<div class="opt"><button data-min="1">👁 View the field</button></div>');
@@ -590,15 +602,16 @@ function openPrompt(m, t) {
     // when you pick just 1, copies of the same card in the same place show once, with a count
     const shown = []; list.forEach((c, i) => { const g = single && shown.find(x => x.c.code === c.code && x.c.location === c.location); if (g) g.n++; else shown.push({ c, i, n: 1 }); });
     const badge = 'position:absolute;bottom:2px;left:2px;background:#000a;color:#fff;font-size:11px;padding:0 4px;border-radius:3px;z-index:3';
-    const draw = () => promptSheet(`<h3>${esc(hint || 'Select cards')}</h3><p class="sub">${need}</p>${err}<div class="tiles">${shown.map(({ c, i, n }) => tileHtml(c, i, pick.includes(i), t === 'select_sum' ? `<span style="${badge}">Lv ${c.amount & 0xffff}</span>` : n > 1 ? `<span style="${badge}">×${n}</span>` : '')).join('')}</div>
+    let draw = () => promptSheet(`<h3>${esc(hint || 'Select cards')}</h3><p class="sub">${need}</p>${err}<div class="tiles">${shown.map(({ c, i, n }) => tileHtml(c, i, pick.includes(i), t === 'select_sum' ? `<span style="${badge}">Lv ${c.amount & 0xffff}</span>` : n > 1 ? `<span style="${badge}">×${n}</span>` : '')).join('')}</div>
       <div class="opt">${single ? '' : `<button class="primary" data-ok="1" ${t !== 'select_sum' && (pick.length < m.min || pick.length > m.max) ? 'disabled' : ''}>Confirm (${pick.length})</button>`}${m.can_cancel ? '<button data-cancel="1">Cancel</button>' : ''}</div>`);
-    draw();
-    $('sheetBox').onclick = e => {
+    const onTap = e => {
       const tile = e.target.closest('.tile');
       if (tile) { const i = +tile.dataset.i; if (single) { pickRects = [{ code: list[i].code, rect: tile.getBoundingClientRect() }]; send(t, [i]); return; } pick = pick.includes(i) ? pick.filter(x => x !== i) : pick.concat(i); draw(); return; }
       if (e.target.dataset.ok) { pickRects = pick.map(i => { const el = $('sheetBox').querySelector(`.tile[data-i="${i}"]`); return el && { code: list[i].code, rect: el.getBoundingClientRect() }; }).filter(Boolean); send(t, pick); }
       if (e.target.dataset.cancel) send(t, null);
     };
+    const draw0 = draw; draw = () => { draw0(); $('sheetBox').onclick = onTap; };
+    draw();
     return;
   } else if (t === 'select_unselect_card') {
     const list = m.select_cards.map((c, i) => ({ c, i, sel: false })).concat(m.unselect_cards.map((c, j) => ({ c, i: m.select_cards.length + j, sel: true })));
@@ -619,9 +632,10 @@ function send(t, idx) {
 }
 // one handler for every button in sheets, the move list and the board
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-act],[data-yn],[data-opt],[data-ch],[data-close],[data-min],[data-k],[data-pile],[data-atk],[data-bch],[data-bm2],[data-num]');
+  const el = e.target.closest('[data-back-pile],[data-act],[data-yn],[data-opt],[data-ch],[data-close],[data-min],[data-k],[data-pile],[data-atk],[data-bch],[data-bm2],[data-num]');
   if (!el || !G) return;
   const d = el.dataset;
+  if (d.backPile) return showPile(d.backPile);
   if (d.close) { if (G) G.wantZone = null; return closeSheet(); }
   if (d.min) { G.min = true; closeSheet(); showBar(); return; }
   if (d.k) { if (!justDragged && !$('sheet').classList.contains('on')) showCard(d.k); return; }
@@ -785,7 +799,7 @@ function buildDeck() {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-card]'); if (!b) return; const c = +b.dataset.card; openSheet(`<h3>${esc(nameOf(c))}</h3>${cardInfoHtml(c)}<button data-close="1">Close</button>`, true); });
 
-window.__sim = { get G() { return G; } };   // read-only hook for automated tests
+window.__sim = { get G() { return G; }, start(hand, field) { const st = setupFor(hand); st.field = field; field.forEach(f => { const i = st.deck.indexOf(f.name); if (i >= 0) st.deck.splice(i, 1); }); closeSheet(); newGame(st); } };   // hooks for automated tests
 // ---------- start ----------
 load().then(t => {
   $('status').className = 'status ok';
