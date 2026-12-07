@@ -47,6 +47,10 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;fle
 h1{font-family:var(--display);font-weight:700;font-size:20px;margin:0;color:var(--title);letter-spacing:.03em}
 .ver{font-size:12px;color:var(--mute)}
 .tabs{display:flex;gap:5px;flex-wrap:wrap}
+.deckpick{min-height:34px;padding:4px 10px;font-size:14px;margin-right:auto}
+.decks{display:grid;gap:8px}
+.decks button{text-align:left;font-size:16px;padding:12px}
+.decks button.on{border-color:var(--glow)}
 .tabs button{min-height:38px;padding:6px 13px;font-size:15px}
 .tabs button.on{background:var(--prim);border-color:var(--prim);color:var(--primt);font-weight:600}
 .status{font-size:14px;color:var(--mute);min-height:20px}
@@ -136,8 +140,24 @@ details.logbox ol{margin:6px 0 0;padding-left:22px;max-height:260px;overflow:aut
 .dcard .q{position:absolute;right:3px;bottom:3px;background:rgba(0,0,0,.75);color:#fff;font-size:12px;font-weight:700;border-radius:4px;padding:0 5px;z-index:3}
 .dnote{font-size:14px;color:var(--mute);margin:0}
 .playview{display:grid;gap:10px}
-body.deck .playview{display:none}
+body.deck .playview,body.learn .playview{display:none}
 body.deck .deckview{display:grid}
+.learnview{display:none;gap:10px}
+body.learn .learnview{display:grid}
+.lesson{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.lesson summary{font-weight:700;cursor:pointer;font-size:16px}
+.lesson summary .n{display:inline-block;min-width:22px;color:var(--title);font-family:var(--display)}
+.lesson p{margin:8px 0 0;font-size:15px}
+.lesson .co-btns{margin-top:10px}
+.learnview h2{font-family:var(--display);font-size:15px;color:var(--title);margin:8px 0 0}
+.style{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:6px}
+.style h3{margin:0;font-size:17px}
+.style p{margin:0;font-size:15px}
+.style .what{color:var(--mute)}
+.style .warn{font-size:14px;color:var(--title)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font-size:13px;padding:6px 10px;min-height:0}
+.nar.on{border-color:var(--glow);color:var(--glow)}
 
 /* ---- Watch and Practice ---- */
 body.coaching .ctrls{display:none}
@@ -172,12 +192,25 @@ body.matching.hideboard .lp,body.matching.hideboard #board,body.matching.hideboa
 .co-note{margin:0;font-size:14px;color:var(--mute)}
 .hp-mode{display:flex;gap:6px}
 .hp-mode button.on{background:var(--prim);border-color:var(--prim);color:var(--primt)}
+.crow{flex-basis:100%;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin-top:4px}
+.mk{display:grid;gap:6px}
+.mk button{text-align:left;font-size:14px}
+.mk small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+.odds{display:grid;gap:8px}
+.obar{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;font-size:14px}
+.obar i{grid-column:1/3;height:8px;border-radius:4px;background:var(--soft);overflow:hidden}
+.obar i b{display:block;height:100%;background:var(--glow)}
+.otab{width:100%;border-collapse:collapse;font-size:13px}
+.otab th,.otab td{padding:5px 4px;border-bottom:1px solid var(--line);text-align:right}
+.otab th:first-child,.otab td:first-child{text-align:left}
+.otab th{color:var(--mute);font-weight:600}
+.dnote.small{font-size:13px;color:var(--mute)}
 </style>
 </head>
 <body>
 <div class="app">
-  <header><h1>Yu-Gi-Oh Simulator</h1>
-    <nav class="tabs" aria-label="Sections"><button id="tPlay" class="on">Play</button><button id="tDeck">Deck</button><button id="tTheme">Theme</button></nav></header>
+  <header><h1>Yu-Gi-Oh Simulator</h1><button id="bDeckPick" class="deckpick">🃏 <span id="deckName">Deck</span> ▾</button>
+    <nav class="tabs" aria-label="Sections"><button id="tPlay" class="on">Play</button><button id="tLearn">Learn</button><button id="tDeck">Deck</button><button id="tTheme">Theme</button></nav></header>
   <div id="status" class="status">Loading the rules engine…</div>
   <div class="playview">
   <div class="lp"><span>Opponent <b id="lpO">8000</b> · hand <b id="hO">0</b></span><span>You <b id="lpM">8000</b></span></div>
@@ -190,15 +223,20 @@ body.matching.hideboard .lp,body.matching.hideboard #board,body.matching.hideboa
     <div id="coach" class="coach"></div>
     <div class="ctrls">
       <button id="bEnd" class="primary">End turn</button>
+      <button id="bUndo">↶ Undo</button>
       <button id="bBest">🧠 Best play</button>
+      <button id="bBP">Battle Phase</button>
+      <span class="crow">Learn</span>
       <button id="bWatch">👀 Watch</button>
       <button id="bPractice">🎯 Practice</button>
-      <button id="bPick">✋ Pick hand</button>
+      <button id="bDrill">🛡️ Hand traps</button>
+      <button id="bMiss">📒 Mistakes</button>
       <button id="bMatch">⚔️ Match helper</button>
-      <button id="bBP">Battle Phase</button>
-      <button id="bUndo">↶ Undo</button>
-      <button id="bTestHand">Test hand</button>
+      <button id="bAsk">💬 Ask Claude</button>
+      <span class="crow">New hand</span>
+      <button id="bPick">✋ Pick hand</button>
       <button id="bRandom">🎲 Random hand</button>
+      <button id="bTestHand">Test hand</button>
       <button id="bTest">▶ Run combo test</button>
     </div>
     <div id="moves" class="moves"></div>
@@ -206,14 +244,13 @@ body.matching.hideboard .lp,body.matching.hideboard #board,body.matching.hideboa
   <details class="logbox"><summary>Duel log</summary><ol id="log"></ol></details>
   </div>
   <div id="deckview" class="deckview"></div>
-  <p class="ver">FV1 · real EDOPro rules engine · Crimson Powerforce</p>
+  <div id="learnview" class="learnview"></div>
+  <p class="ver" id="ver">FV1 · real EDOPro rules engine</p>
 </div>
 <div id="toast" class="toast" role="status"></div>
 <div id="pbar" class="pbar" role="status"><span id="pbarT"></span><button id="pbarGo" class="primary">Continue ▶</button></div>
 <div id="sheet" class="sheetwrap"><div class="sheet" id="sheetBox" role="dialog" aria-modal="true"></div></div>
 
-<script src="crimson-solver.js"></script>
-<script src="crimson-exec.js"></script>
 <script type="module">
 import createCore, * as E from './engine.js';
 const { OcgDuelMode, OcgLocation: L, OcgPosition: POS, OcgProcessResult: PR, OcgResponseType: R, SelectIdleCMDAction: A, OcgQueryFlags: Q, ocgMessageTypeStrings: MT } = E;
@@ -224,12 +261,22 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 let lib, DATA, SYS, SCRIPTS, CARD = {}, ID = {}, HT = {};
 const IMG = id => 'https://images.ygoprodeck.com/images/cards/' + id + '.jpg';
 const IMG_ALT = id => 'https://wsrv.nl/?url=images.ygoprodeck.com/images/cards/' + id + '.jpg';
+// ---------- decks: each one is a pack of files; the one you picked is loaded ----------
+const DECKS = {
+  crimson: { name: 'Crimson Powerforce', data: 'crimson.json', js: ['crimson-solver.js', 'crimson-exec.js', 'crimson-pack.js'] },
+  dm: { name: 'Dark Magician', data: 'dm.json', scripts: 'dm-scripts.json', js: ['dm-solver.js', 'dm-exec.js', 'dm-pack.js'] },
+};
+let DECKID = (() => { try { const d = localStorage.getItem('ygo-deck'); return DECKS[d] ? d : 'crimson'; } catch (e) { return 'crimson'; } })();
+const loadJs = src => new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => no(new Error(src + ' is missing')); document.head.appendChild(el); });
 async function load() {
-  const t0 = performance.now();
-  const [wasm, data, sys, scripts, traps] = await Promise.all([
+  const t0 = performance.now(), D = DECKS[DECKID];
+  for (const f of D.js) await loadJs(f).catch(e => console.warn(e.message));   // a deck can work without its Best play files
+  const [wasm, data, sys, scripts, traps, extra] = await Promise.all([
     fetch('ocgcore.sync.wasm').then(r => { if (!r.ok) throw new Error('engine file missing'); return r.arrayBuffer(); }),
-    fetch('crimson.json').then(r => r.json()), fetch('strings.json').then(r => r.json()), fetch('scripts.json').then(r => r.json()),
-    fetch('handtraps.json').then(r => r.ok ? r.json() : null).catch(() => null)]);
+    fetch(D.data).then(r => { if (!r.ok) throw new Error(D.data + ' is missing'); return r.json(); }), fetch('strings.json').then(r => r.json()), fetch('scripts.json').then(r => r.json()),
+    fetch('handtraps.json').then(r => r.ok ? r.json() : null).catch(() => null),
+    D.scripts ? fetch(D.scripts).then(r => { if (!r.ok) throw new Error(D.scripts + ' is missing'); return r.json(); }) : null]);
+  if (extra) Object.assign(scripts, extra);
   const t1 = performance.now();
   lib = await createCore({ sync: true, wasmBinary: wasm });
   const t2 = performance.now();
@@ -251,6 +298,8 @@ const readScript = name => { if (name === 'c0.lua') return ''; const s = SCRIPTS
 // G.setup = {hand, deck} so the same duel can be rebuilt; G.resp = every answer given, so Undo can replay
 let G = null;
 let CO = null;   // Watch / Practice in progress
+const hasPack = () => typeof PACK !== 'undefined' && PACK.id === DECKID;
+const hasSolver = () => hasPack() && typeof SV !== 'undefined' && typeof EX !== 'undefined';
 const isTuner = c => CARD[c] && (CARD[c].e.type & 0x1000);
 function makeDuel(setup) {
   const h = lib.createDuel({ flags: OcgDuelMode.MODE_MR5, seed: setup.seed.map(BigInt),
@@ -327,7 +376,7 @@ function onMessage(m) {
     case 'summoning': if (m.controller === 0) G.ns = 1; say(`${nameOf(m.code)} is Normal Summoned.`); return false;
     case 'spsummoning': say(`${nameOf(m.code)} is Special Summoned.`); return false;
     case 'flipsummoning': say(`${nameOf(m.code)} is Flip Summoned.`); return false;
-    case 'chaining': G.chain++; (G.links = G.links || []).push({ code: m.code, controller: m.controller, location: m.location }); if (m.controller === 0) markUsed(m); say(`${nameOf(m.code)} activates${m.chain_size > 1 ? ` (Chain Link ${m.chain_size})` : ''}.`); return false;
+    case 'chaining': G.chain++; (G.links = G.links || []).push({ code: m.code, controller: m.controller, location: m.location }); if (m.controller === 0 && hasPack()) PACK.onChaining(m, SIM); say(`${nameOf(m.code)} activates${m.chain_size > 1 ? ` (Chain Link ${m.chain_size})` : ''}.`); return false;
     case 'chain_negated': case 'chain_disabled': say('That effect was negated.'); return false;
     case 'set': if (m.controller === 0) say(`${nameOf(m.code)} is Set.`); return false;
     case 'chain_end': G.chain = 0; G.links = []; return false;
@@ -335,9 +384,8 @@ function onMessage(m) {
       const c = m.card, f = m.from.location, to = m.to.location;
       if (m.to.controller === 0 && to === L.GRAVE && !(f === L.GRAVE && m.from.controller === 0)) (G.gyIn[c] = G.gyIn[c] || []).push(G.turn);
       if (m.from.controller === 0 && f === L.GRAVE && to !== L.GRAVE && G.gyIn[c]) G.gyIn[c].pop();
-      if (m.from.controller === 0 && f === L.GRAVE && to === L.REMOVED && c === ID['Soul Resonator'] && G.tp === 0) G.used.soul2 = 1;
-      if (m.to.controller === 0 && f === L.HAND && to === L.MZONE && G.chain === 0) { if (c === ID['Synkron Resonator']) G.used.ssSynk = 1; if (c === ID['Vision Resonator']) G.used.ssVis = 1; }
-      if (!G.quiet && (m.from.controller === 0 || m.to.controller === 0)) G.moves.push(m);
+      if (hasPack() && PACK.onMove) PACK.onMove(m, SIM);
+      if (!G.quiet && !G.noAnim && (m.from.controller === 0 || m.to.controller === 0)) G.moves.push(m);
       if (!G.quiet && to === L.HAND && f !== L.HAND && m.to.controller === 0) G.fresh.push({ code: c, until: Date.now() + 3200 });
       if (m.to.controller === 1 && to === L.HAND) return false;
       if (to === L.HAND && f !== L.HAND) say(`${nameOf(c)} is added to ${m.to.controller === 0 ? 'your' : 'their'} hand.`);
@@ -365,9 +413,20 @@ function firstFree(m) {
   return out;
 }
 // Match helper: when you say an effect got negated, the stand-in opponent negates it with that card
-const sameName = (code, name) => nameOf(code) === name || (name === 'Scarred Dragon Archfiend' && nameOf(code) === 'Red Dragon Archfiend');
+const sameName = (code, name) => hasPack() && PACK.sameName ? PACK.sameName(code, name, SIM) : nameOf(code) === name;
 function negAnswer(m, t) {
   const N = G.neg, links = G.links || [], top = links[links.length - 1];
+  if (N.any) {   // hand-trap drill: the opponent uses the card at its first legal chance
+    if (t === 'select_chain' && !N.done) {
+      const want = HT[N.by], onMon = N.by === 'Infinite Impermanence' || N.by === 'Effect Veiler';
+      const link = onMon ? [...links].reverse().find(c => c.controller === 0 && c.location === L.MZONE) : (top && top.controller === 0 ? top : null);
+      const i = link ? m.selects.findIndex(c => c.code === want) : -1;
+      if (i < 0) return null;
+      N.done = true; N.name = nameOf(link.code); return { type: R.SELECT_CHAIN, index: i };
+    }
+    if (t === 'select_card' && N.done) { const i = m.selects.findIndex(c => c.controller === 0 && nameOf(c.code) === N.name); if (i >= 0) { N.targeted = true; return { type: R.SELECT_CARD, indicies: [i] }; } }
+    return null;
+  }
   const isT = c => c && c.controller === 0 && sameName(c.code, N.name);
   if (t === 'select_chain' && !N.done) {
     const want = HT[N.by], onMon = N.by === 'Infinite Impermanence' || N.by === 'Effect Veiler';
@@ -753,55 +812,17 @@ $('bTest').onclick = async () => {
     closeSheet(); respond(r, true, MT.get(G.prompt.type) === 'select_idlecmd'); step++;
   }
   const names = qloc(0, L.MZONE).filter(q => q && q.code).map(q => nameOf(q.code));
-  const ok = !fail && names.includes('Red Nova Dragon') && names.includes('Hot Red Dragon Archfiend Abyss');
-  $('result').innerHTML = ok ? `<div class="result pass"><b>Combo test passed.</b> All ${step} steps of the Soul Resonator combo ran on the real rules engine. End board: ${esc(names.join(' and '))}, plus a Set Red Zone. Engine time: ${Math.round(G.engineMs)} ms.</div>`
+  const ok = !fail && PACK.testOk(names);
+  $('result').innerHTML = ok ? `<div class="result pass"><b>Combo test passed.</b> All ${step} steps of ${esc(PACK.testName)} ran on the real rules engine. End board: ${esc(names.join(' and '))}. Engine time: ${Math.round(G.engineMs)} ms.</div>`
     : `<div class="result fail"><b>Combo test failed:</b> ${esc(fail || 'end board was ' + names.join(', '))}. Send Claude a screenshot.</div>`;
 };
 
 
 
 // ---------- 🧠 Best play (Crimson's solver, fed from the engine's board) ----------
-// which once-per-turn effect each activation uses up, by card and effect text number
-const USEMAP = { 'Soul Resonator': { 0: 'soul1' }, 'Crimson Resonator': { 0: 'crim1', 1: 'crim2' }, 'Red Lotus King, Flame Crime': { 0: 'lotus1', 2: 'lotus3' },
-  'Bone Archfiend': { 0: 'bone1', 1: 'bone2' }, 'Crimson Gaia': { 0: 'gaia' }, 'Hot Red Dragon Archfiend Bane': { 0: 'bane' }, 'Vision Resonator': { 1: 'vision2' },
-  'Scarred Dragon Archfiend': { 0: 'scar' }, 'Red Rising Dragon': { 1: 'rrd2' } };
-function markUsed(m) {
-  const n = nameOf(m.code), d = BigInt(m.description || 0n), i = Number(d & 0xFFFFFn);
-  const f = USEMAP[n] && USEMAP[n][i]; if (f) G.used[f] = 1;
-  if (n === 'Resonator Command') G.used.command = 1;
-  if (n === 'Red Reign' && m.triggering_location === L.GRAVE) G.used.reign = 1;
-}
-function solverState() {
-  const names = (loc) => qloc(0, loc).filter(q => q && q.code).map(q => nameOf(q.code)).filter(n => SV.C[n]);
-  const s = { h: names(L.HAND), d: {}, g: [], b: names(L.REMOVED), m: [], st: [], fs: null, x: {}, ns: G.ns, o: { ...G.used }, steps: [] };
-  names(L.DECK).forEach(n => s.d[n] = (s.d[n] || 0) + 1);
-  names(L.EXTRA).forEach(n => s.x[n] = (s.x[n] || 0) + 1);
-  const seen = {};
-  qloc(0, L.GRAVE).forEach(q => { if (!q || !q.code) return; const n = nameOf(q.code); if (!SV.C[n]) return; const k = seen[q.code] = (seen[q.code] || 0) + 1; const t = (G.gyIn[q.code] || [])[k - 1]; s.g.push((t != null && t < G.turn ? '~' : '') + n); });
-  qloc(0, L.MZONE).forEach((q, i) => { if (!q || !q.code || q.position & POS.FACEDOWN) return; const n = nameOf(q.code); if (SV.C[n]) s.m.push({ n, lv: q.level || SV.C[n][0], z: i >= 5 ? 1 : 0 }); });
-  qloc(0, L.SZONE).forEach((q, i) => { if (!q || !q.code) return; const n = nameOf(q.code); if (!SV.C[n]) return; if (n === 'Crimson Gaia' && !(q.position & POS.FACEDOWN)) s.fs = n; else if (i < 5) s.st.push(n); });
-  const ord = (o, ref) => { const r = {}; Object.keys(ref).forEach(n => { if (o[n] != null) r[n] = o[n]; }); return r; };
-  // a monster negated by Impermanence/Veiler can't use its effects on the field this turn
-  const NEGF = { 'Crimson Resonator': ['crim2'], 'Bone Archfiend': ['bone2'], 'Hot Red Dragon Archfiend Bane': ['bane'] };
-  qloc(0, L.MZONE).forEach(q => { if (q && q.code && (q.status & 1) && !(q.position & POS.FACEDOWN)) (NEGF[nameOf(q.code)] || []).forEach(f => s.o[f] = 1); });
-  s.d = ord(s.d, SV.DECK); s.x = ord(s.x, SV.EXTRA);
-  return s;
-}
+const solverState = () => PACK.solverState(SIM);
 let LINES = null, linesTried = false;
-const LDEAD = ['Fiendish Golem', 'Red Zone', 'Fiendish Chain', 'Absolute Powerforce'];
-function loadLines() { if (linesTried) return Promise.resolve(LINES); linesTried = true; return fetch('crimson-lines.json').then(r => r.ok ? r.json() : null).then(j => LINES = j).catch(() => null); }
-function replayLine(start, steps) {
-  const norm = t => LDEAD.reduce((x, n) => x.split(n).join('#'), t);
-  let st = start, i = 0;
-  while (i < steps.length) {
-    const ms = SV.moves(st), n0 = st.steps.length;
-    const fits = (m, f) => { const add = m.steps.slice(n0); return add.length && add.every((t, j) => f(t) === f(steps[i + j] || '')); };
-    const pickBest = f => ms.filter(m => fits(m, f)).sort((a, b) => b.steps.length - a.steps.length)[0];
-    const hit = pickBest(x => x) || pickBest(norm);
-    if (!hit) return null; i += hit.steps.length - n0; st = hit;
-  }
-  return st;
-}
+function loadLines() { if (linesTried) return Promise.resolve(LINES); linesTried = true; if (!PACK.lines) return Promise.resolve(null); return fetch(PACK.lines).then(r => r.ok ? r.json() : null).then(j => LINES = j).catch(() => null); }
 const andList = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 function showBest(r, how) {
   const line = lineOf(r);
@@ -809,7 +830,8 @@ function showBest(r, how) {
     (line.length ? `<ol class="bp">${line.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : `<p>There’s nothing useful left to do. End your turn.</p>`) +
     `<p class="ctext"><b>End board:</b> ${r.board.length ? esc(andList(r.board)) : 'no monsters'}${r.sets.length ? `, plus ${r.sets.length} Set card${r.sets.length > 1 ? 's' : ''}` : ''}.${r.notes.length ? '<br>' + r.notes.map(esc).join('<br>') : ''}</p>` +
     `<p class="sub">Worked out with the card effects. It doesn’t plan around your opponent’s cards.</p>` +
-    `<div class="opt">${line.length ? '<button class="primary" data-coach="watch">👀 Watch it</button><button data-coach="practice">🎯 Practice it</button>' : ''}<button data-close="1">Close</button></div>`, true);
+    `<div class="opt">${line.length ? '<button class="primary" data-coach="watch">👀 Watch it</button><button data-coach="practice">🎯 Practice it</button><button data-talk="1">🎙️ Talk me through it</button>' : ''}<button data-close="1">Close</button></div>`, true);
+  BESTLINE = line;
 }
 // the line as sentences: the solver's steps, then the cards to Set
 function lineOf(r) {
@@ -817,7 +839,8 @@ function lineOf(r) {
   const setLine = r.sets.length ? `Set ${andList(Object.keys(cnt).map(n => cnt[n] > 1 ? `${cnt[n]} ${n}` : n))}, then end your turn.` : '';
   return (r.steps || []).concat(setLine ? [setLine] : []);
 }
-let LASTBEST = null;   // the last answer, kept while the board hasn't changed
+let LASTBEST = null, BESTLINE = [];
+document.addEventListener('click', e => { const b = e.target.closest('[data-talk]'); if (!b) return; if (!canTalk()) return toast('This browser has no built-in voice.'); if (b.dataset.talking) { hush(); delete b.dataset.talking; b.textContent = '🎙️ Talk me through it'; return; } b.dataset.talking = '1'; b.textContent = '⏹ Stop talking'; talk(BESTLINE.join(' '), () => { delete b.dataset.talking; b.textContent = '🎙️ Talk me through it'; }); });   // the last answer, kept while the board hasn't changed
 function findBest(cb) {
   const here = G.resp.length;
   if (LASTBEST && LASTBEST.g === G && LASTBEST.at === here) return cb(LASTBEST.r, LASTBEST.how);
@@ -827,18 +850,19 @@ function findBest(cb) {
     const r = SV.solveMix(start, { cap: 40000, ms: 3500 });
     done(r, `From your current board. I tried ${r.nodes.toLocaleString()} positions${r.complete ? ' (every possible line)' : ''}.`);
   }, 60);
-  const opening = G.turn === 1 && !G.resp.some(x => x.idle) && start.h.length <= 5;   // saved lines are for 5-card opening hands
-  if (!opening) return live();
+  const opening = G.turn === 1 && !G.resp.some(x => x.idle);
+  if (!opening || !PACK.lines) return live();
   loadLines().then(Lj => {
     if (!Lj) return live();
-    const key = start.h.filter(n => !LDEAD.includes(n)).sort().map(n => Lj.names.indexOf(n)).join('.');
-    const rec = Lj.lines[key]; if (!rec) return live();
-    const end = replayLine(start, rec.map(i => Lj.steps[i])); if (!end) return live();
+    const key = PACK.linesKey(start, Lj);
+    const rec = key != null && Lj.lines[key]; if (!rec) return live();
+    const end = PACK.replay(start, rec.map(i => Lj.steps[i])); if (!end) return live();
     done({ ...SV.finish(end), steps: end.steps }, 'Saved answer for this opening hand.');
   });
 }
 const myMove = () => G && G.prompt && MT.get(G.prompt.type) === 'select_idlecmd' && G.tp === 0;
 function bestPlay() {
+  if (!hasSolver()) return toast('Best play isn’t ready for this deck yet.');
   if (!myMove()) return toast('Best play works when it’s your move in your Main Phase.');
   openSheet(`<h3>🧠 Best play</h3><p class="sub">Working it out… This takes a few seconds.</p>`, true);
   findBest(showBest);
@@ -849,7 +873,15 @@ $('bBest').onclick = bestPlay;
 const exApi = { MT, R, A, L, nameOf, descText, levels: name => qloc(0, L.MZONE).filter(q => q && q.code && !(q.position & POS.FACEDOWN) && nameOf(q.code) === name).map(q => q.level) };
 let CO_T = null;
 const isSetMove = mv => !!(mv && mv.main.sets);
-function startCoach(mode) {
+const HTNAMES = ['Ash Blossom & Joyous Spring', 'Infinite Impermanence', 'Effect Veiler'];
+function newCO(mode, P, r, line, extra = {}) {
+  return { mode, moves: P.moves, line, k: 0, marks: [G.resp.length], r, auto: false, exe: null,
+    right: 0, asked: 0, wrong: new Set(), plan: 0, saved: 0, fb: null, opts: null, err: null, last: null, busy: false,
+    hist: [], showBoard: false, note: null, needPlan: false, planning: false,
+    orig: { mark: G.resp.length, moves: P.moves, line, r }, drill: null, drillDone: false, fromMiss: null, ...extra };
+}
+function startCoach(mode, opts = {}) {
+  if (!hasSolver()) return toast('Watch, Practice and the Match helper aren’t ready for this deck yet.');
   if (!myMove()) return toast('Watch and Practice start when it’s your move in your Main Phase.');
   CO = null; clearTimeout(CO_T);
   openSheet(`<h3>${{ watch: '👀 Watch', practice: '🎯 Practice', match: '⚔️ Match helper' }[mode]}</h3><p class="sub">Working out the best line…</p>`, true);
@@ -861,8 +893,7 @@ function startCoach(mode) {
     const P = EX.parse(line);
     if (P.error) return openSheet(`<h3>Can’t play this one yet</h3><p class="sub">${esc(P.error)}</p><button data-close="1">Close</button>`, true);
     closeSheet();
-    CO = { mode, moves: P.moves, k: 0, marks: [G.resp.length], r, auto: false, exe: null, right: 0, wrong: new Set(), fb: null, opts: null, err: null, last: null, busy: false,
-      hist: [], showBoard: false, note: null, needPlan: false, planning: false };
+    CO = newCO(mode, P, r, line, { drill: opts.drill || null });
     render();
   });
 }
@@ -870,24 +901,35 @@ function stopCoach() { CO = null; clearTimeout(CO_T); }
 function coachFail(msg) { if (!CO) return; CO.err = msg || 'The line went off track.'; CO.auto = false; CO.busy = false; CO.exe = null; renderCoach(); }
 // play the next move: its action, then everything it sets off, answered from the line
 function playMove() {
-  if (!CO || CO.busy || CO.k >= CO.moves.length) return;
+  if (!CO || CO.busy || CO.planning || CO.k >= CO.moves.length) return;
   if (!myMove()) return coachFail('The duel isn’t waiting for your move.');
   const mv = CO.moves[CO.k];
   CO.marks[CO.k] = G.resp.length;
+  if (CO.drill && !CO.drillDone) G.neg = { any: true, by: CO.drill, done: false, targeted: false };   // hand-trap drill: armed until it's used
   CO.exe = EX.make(mv, exApi);
   const r = CO.exe.answer(G.prompt);
-  if (!r) return coachFail(CO.exe.error);
+  if (!r) { G.neg = null; return coachFail(CO.exe.error); }
   CO.busy = true;
   respond(r, false, true);
   if (!CO) return;
+  const N = G.neg; G.neg = null;
+  if (N && N.done) {   // the opponent's hand trap hit this step: work out the backup plan from the real board
+    Object.assign(CO, { exe: null, busy: false, drillDone: true, last: mv, opts: null, err: null, auto: false, needPlan: true,
+      note: `🛡️ Your opponent used ${N.by} on ${N.name}. Here’s the backup plan:` });
+    return renderCoach();
+  }
   const err = CO.exe.check() || (!myMove() && !G.ended ? 'The engine asked something the line didn’t plan for. Answer it yourself, or Stop.' : null);
   CO.exe = null; CO.busy = false;
   if (err) return coachFail(err);
   CO.last = mv; CO.k++; CO.opts = null; CO.err = null;
   renderCoach();
-  if (CO.auto) { clearTimeout(CO_T); CO_T = setTimeout(() => { if (CO && CO.auto) playMove(); }, 1800); }
+  if (CO.auto) {
+    clearTimeout(CO_T); const go = () => { if (CO && CO.auto) playMove(); };
+    if (NAR.on && canTalk() && CO.k < CO.moves.length) { CO.spoke = null; sayStep(() => { CO_T = setTimeout(go, 500); }); }   // the narrator finishes the step before the next one plays
+    else CO_T = setTimeout(go, 1800);
+  }
 }
-// rebuild the duel to the start of move k
+// rebuild the duel to the start of move k (of the current plan)
 function coachTo(k) {
   if (!CO || CO.busy) return;
   CO.auto = false; clearTimeout(CO_T);
@@ -895,7 +937,26 @@ function coachTo(k) {
   CO.k = k; CO.opts = null; CO.err = null; CO.fb = null; CO.last = k > 0 ? CO.moves[k - 1] : null;
   closeSheet(); newGame(G.setup, keep);
 }
-function coachRestart(mode) { if (!CO) return; CO.mode = mode; CO.right = 0; CO.wrong = new Set(); coachTo(0); }
+function coachRestart(mode) {
+  if (!CO) return; const o = CO.orig;
+  Object.assign(CO, { mode, moves: o.moves, line: o.line, r: o.r, marks: [o.mark], right: 0, asked: 0, wrong: new Set(), plan: 0, saved: 0,
+    drillDone: false, note: null, needPlan: false, planning: false, fromMiss: null });
+  coachTo(0);
+}
+// work out a new plan from the real board (after a negation)
+function maybePlan() {
+  if (!CO || !CO.needPlan || CO.planning || !myMove()) return;
+  CO.needPlan = false; CO.planning = true; renderCoach();
+  const g = G;
+  findBest(r => {
+    if (!CO || G !== g) return;
+    CO.planning = false;
+    const line = lineOf(r), P = EX.parse(line);
+    if (P.error) { CO.err = P.error; return renderCoach(); }
+    Object.assign(CO, { moves: P.moves, line, k: 0, r, marks: [G.resp.length], plan: CO.plan + 1, opts: null });
+    renderCoach();
+  });
+}
 // Practice: the right move plus up to 2 other legal moves
 function practiceOptions() {
   const right = CO.moves[CO.k].main.text, seen = new Set([right]); let others = [];
@@ -906,9 +967,15 @@ function practiceOptions() {
 }
 function practicePick(i) {
   if (!CO || !CO.opts || CO.busy) return;
-  const o = CO.opts, t = o.list[i];
-  if (t === o.right) { if (!CO.wrong.has(CO.k)) CO.right++; CO.fb = { ok: true, t: CO.wrong.has(CO.k) ? 'Got it.' : '✓ Right!' }; playMove(); }
-  else { CO.wrong.add(CO.k); if (!o.bad.includes(i)) o.bad.push(i); CO.fb = { ok: false, t: '✗ Not the best move. Try another.' }; renderCoach(); }
+  const o = CO.opts, t = o.list[i], key = CO.plan + ':' + CO.k;
+  if (t === o.right) {
+    const first = !CO.wrong.has(key); CO.asked++; let msg = first ? '✓ Right!' : 'Got it.';
+    if (first) { CO.right++; if (CO.fromMiss && CO.fromMiss.k === CO.k && CO.plan === 0) { missRemove(CO.fromMiss.id); CO.fromMiss = null; msg = '✓ Right! Mistake cleared.'; } }
+    CO.fb = { ok: true, t: msg }; playMove();
+  } else {
+    if (!CO.wrong.has(key)) { CO.wrong.add(key); missAdd(); }
+    if (!o.bad.includes(i)) o.bad.push(i); CO.fb = { ok: false, t: '✗ Not the best move. Try another.' }; renderCoach();
+  }
 }
 const coBox = (mv, cls, tag) => `<div class="co-box ${cls}"><span class="co-tag">${tag}</span>${esc(mv.main.text)}${mv.trigs.map(t => `<div class="co-trig">↳ ${esc(t.text)}</div>`).join('')}</div>`;
 function renderCoach() {
@@ -916,22 +983,27 @@ function renderCoach() {
   document.body.classList.toggle('matching', !!CO && CO.mode === 'match');
   if (!CO) { el.innerHTML = ''; return; }
   if (CO.mode === 'match') return renderMatch(el);
-  const n = CO.moves.length, done = CO.k >= n, mv = CO.moves[CO.k], quizN = CO.moves.filter(m => !isSetMove(m)).length;
+  const n = CO.moves.length, done = CO.k >= n, mv = CO.moves[CO.k];
   $('say').textContent = CO.mode === 'watch' ? 'Watching Best play on the real engine.' : 'Practice: pick the move Best play makes.';
-  let h = `<div class="co-h"><b>${CO.mode === 'watch' ? '👀 Watch' : '🎯 Practice'}</b><span>${done ? 'Finished' : `Step ${CO.k + 1} of ${n}`}${CO.mode === 'practice' ? ` · ✓ ${CO.right} of ${quizN}` : ''}</span></div>`;
+  const title = (CO.mode === 'watch' ? '👀 Watch' : '🎯 Practice') + (CO.drill ? ' · 🛡️' : '');
+  let h = `<div class="co-h"><b>${title}</b><span>${CO.planning ? 'Working…' : done ? 'Finished' : `Step ${CO.k + 1} of ${n}`}${CO.mode === 'practice' ? ` · ✓ ${CO.right} of ${CO.asked}` : ''}</span></div>`;
+  if (CO.note) h += `<p class="co-note">${esc(CO.note)}</p>`;
   const back = `<button data-co="back"${CO.k === 0 ? ' disabled' : ''}>◀ Back</button>`, stop = `<button data-co="stop">✕ Stop</button>`;
-  if (CO.err) {
+  if (CO.planning) h += `<div class="co-box next"><span class="co-tag">Working</span>Working out the backup plan…</div><div class="co-btns">${stop}</div>`;
+  else if (CO.needPlan) h += `<div class="co-box next">Answer the question on screen first.</div><div class="co-btns">${stop}</div>`;
+  else if (CO.err) {
     h += (CO.last ? coBox(CO.last, 'last', 'Just played') : '') + `<p class="co-err">⚠️ ${esc(CO.err)}</p><div class="co-btns">${back}<button class="primary" data-co="replan">🔄 Work it out again from here</button>${stop}</div>`;
   } else if (done) {
     const r = CO.r, board = r.board && r.board.length ? andList(r.board) : 'no monsters';
     h += (CO.last ? coBox(CO.last, 'last', 'Just played') : '');
     h += CO.mode === 'watch'
-      ? `<p class="co-end">✅ That’s the whole line. End board: <b>${esc(board)}</b>${r.sets.length ? `, plus ${r.sets.length} Set card${r.sets.length > 1 ? 's' : ''}` : ''}.</p>${(r.notes || []).map(x => `<p class="co-trig">${esc(x)}</p>`).join('')}`
-      : `<p class="co-end">${CO.right === quizN ? '🏆' : '✅'} You got <b>${CO.right} of ${quizN}</b> right first time.</p>${CO.wrong.size ? `<p class="co-trig">Missed: step${CO.wrong.size > 1 ? 's' : ''} ${[...CO.wrong].sort((a, b) => a - b).map(k => k + 1).join(', ')}.</p>` : ''}`;
+      ? `<p class="co-end">✅ That’s the whole line. End board: <b>${esc(board)}</b>${r.sets && r.sets.length ? `, plus ${r.sets.length} Set card${r.sets.length > 1 ? 's' : ''}` : ''}.</p>${(r.notes || []).map(x => `<p class="co-trig">${esc(x)}</p>`).join('')}`
+      : `<p class="co-end">${CO.right === CO.asked ? '🏆' : '✅'} You got <b>${CO.right} of ${CO.asked}</b> right first time.</p>${CO.saved ? `<p class="co-trig">📒 Saved ${CO.saved} spot${CO.saved > 1 ? 's' : ''} to Mistakes, so you can try them again.</p>` : ''}`;
+    if (CO.drill && !CO.drillDone) h += `<p class="co-note">🛡️ Your opponent never got a chance to use ${esc(CO.drill)} in this line.</p>`;
     h += `<div class="co-btns">${back}<button class="primary" data-co="again">↺ ${CO.mode === 'watch' ? 'Watch again' : 'Try again'}</button><button data-co="${CO.mode === 'watch' ? 'topractice' : 'towatch'}">${CO.mode === 'watch' ? '🎯 Practice it' : '👀 Watch it'}</button><button data-co="stop">✕ Close</button></div>`;
   } else if (CO.mode === 'watch') {
     h += (CO.last ? coBox(CO.last, 'last', 'Just played') : '') + coBox(mv, 'next', 'Next');
-    h += `<div class="co-btns">${back}<button class="primary" data-co="next"${CO.busy ? ' disabled' : ''}>Next ▶</button><button data-co="auto">${CO.auto ? '⏸ Pause' : '⏵ Auto'}</button>${stop}</div>`;
+    h += `<div class="co-btns">${back}<button class="primary" data-co="next"${CO.busy ? ' disabled' : ''}>Next ▶</button><button data-co="auto">${CO.auto ? '⏸ Pause' : '⏵ Auto'}</button>${narBtn()}${stop}</div>`;
   } else if (isSetMove(mv)) {
     h += (CO.last ? coBox(CO.last, 'last', 'Just played') : '') + (CO.fb ? `<p class="co-fb ${CO.fb.ok ? 'ok' : 'no'}">${esc(CO.fb.t)}</p>` : '') + coBox(mv, 'next', 'Last step');
     h += `<div class="co-btns">${back}<button class="primary" data-co="next">Play it ▶</button>${stop}</div>`;
@@ -943,21 +1015,28 @@ function renderCoach() {
     h += `<div class="co-btns">${back}<button data-co="show">💡 Show me</button>${stop}</div>`;
   }
   el.innerHTML = h;
+  if (CO.mode === 'watch' && !CO.auto) sayStep();
+  if (CO.needPlan && !CO.planning && myMove()) setTimeout(maybePlan, 0);
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-co],[data-pq],[data-coach],[data-negfx],[data-negby]'); if (!b || !G) return;
+  const b = e.target.closest('[data-co],[data-pq],[data-coach],[data-negfx],[data-negby],[data-mk],[data-mk-clear],[data-dr],[data-dr-go]'); if (!b || !G) return;
   const d = b.dataset;
   if (d.negfx != null) return CO && matchNeg(negEffects(CO.moves[CO.k])[+d.negfx]);
   if (d.negby != null) return CO && negPlay(CO.negFx, NEGBY[+d.negby]);
   if (d.coach) return startCoach(d.coach);
   if (d.pq != null) return practicePick(+d.pq);
+  if (d.mk) return practiceMiss(d.mk);
+  if (d.mkClear) { missSave([]); toast('Mistakes cleared.'); return showMistakes(); }
+  if (d.dr != null) { DRILL.by = +d.dr; return showDrill(); }
+  if (d.drGo) return startDrill(d.drGo);
   if (!CO) return;
   switch (d.co) {
     case 'next': return playMove();
     case 'back': return coachTo(Math.max(0, CO.k - 1));
     case 'auto': CO.auto = !CO.auto; renderCoach(); if (CO.auto) playMove(); return;
-    case 'stop': stopCoach(); return render();
-    case 'replan': { if (CO.mode === 'match') { CO.err = null; CO.needPlan = true; return maybePlan(); } const mode = CO.mode; stopCoach(); render(); return startCoach(mode); }
+    case 'stop': stopCoach(); hush(); return render();
+    case 'nar': return setNarrator(!NAR.on);
+    case 'replan': CO.err = null; CO.needPlan = true; return maybePlan();
     case 'mdone': return matchDone();
     case 'mneg': return matchNeg();
     case 'mback': return matchBack();
@@ -966,9 +1045,153 @@ document.addEventListener('click', e => {
     case 'again': return coachRestart(CO.mode);
     case 'topractice': return coachRestart('practice');
     case 'towatch': return coachRestart('watch');
-    case 'show': if (CO.opts) { CO.wrong.add(CO.k); CO.fb = { ok: true, t: 'Here’s the move:' }; playMove(); } return;
+    case 'show': if (CO.opts) { const key = CO.plan + ':' + CO.k; if (!CO.wrong.has(key)) { CO.wrong.add(key); missAdd(); } CO.asked++; CO.fb = { ok: true, t: 'Here’s the move:' }; playMove(); } return;
   }
 });
+
+// ---------- Mistake tracker: Practice keeps the spots you got wrong ----------
+const MKEY = () => 'ygo-sim-miss-' + DECKID;
+function missLoad() { try { return JSON.parse(localStorage.getItem(MKEY()) || '[]'); } catch (e) { return []; } }
+function missSave(a) { try { localStorage.setItem(MKEY(), JSON.stringify(a.slice(0, 40))); } catch (e) {} updateMissBtn(); }
+function missRemove(id) { missSave(missLoad().filter(x => x.id !== id)); }
+function updateMissBtn() { const n = missLoad().length; $('bMiss').textContent = `📒 Mistakes${n ? ` (${n})` : ''}`; }
+function missAdd() {
+  if (!CO || CO.mode !== 'practice') return;
+  const a = missLoad(), right = CO.moves[CO.k].main.text, mark = CO.marks[0];
+  const key = JSON.stringify([G.setup.hand, mark, right]), old = a.findIndex(x => x.key === key);
+  if (old >= 0) { const e = a.splice(old, 1)[0]; e.n++; e.at = Date.now(); a.unshift(e); }
+  else a.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), key, at: Date.now(), n: 1, setup: G.setup, resp: G.resp.slice(0, mark),
+    line: CO.line, k: CO.k, right, hand: G.setup.hand, turn: G.turn, drill: CO.drill, end: { board: CO.r.board || [], sets: CO.r.sets || [], notes: CO.r.notes || [] } });
+  CO.saved++; missSave(a);
+}
+function showMistakes() {
+  const a = missLoad();
+  if (!a.length) return openSheet(`<h3>📒 Mistakes</h3><p class="sub">Nothing saved yet. When you pick a different move than Best play in Practice, that spot is saved here so you can try it again.</p><button data-close="1">Close</button>`, true);
+  const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+  openSheet(`<h3>📒 Mistakes (${a.length})</h3><p class="sub">Spots where you picked a different move in Practice. Tap one to try it again. Get it right first time and it’s cleared.</p>
+    <div class="mk">${a.map(e => `<button data-mk="${e.id}"><b>Step ${e.k + 1}${e.drill ? ' · 🛡️' : ''}${e.turn > 1 ? ` · turn ${e.turn}` : ''}</b> · missed ${e.n}×<small>Hand: ${esc(e.hand.join(', '))} · ${ago(e.at)}</small></button>`).join('')}</div>
+    <div class="opt"><button data-mk-clear="1">Clear all</button><button data-close="1">Close</button></div>`, true);
+}
+function practiceMiss(id) {
+  const e = missLoad().find(x => x.id === id); if (!e) return;
+  stopCoach(); closeSheet(); $('result').innerHTML = '';
+  newGame(e.setup, e.resp);
+  if (!myMove()) return toast('Couldn’t rebuild that spot.');
+  const P = EX.parse(e.line); if (P.error) return toast(P.error);
+  CO = newCO('practice', P, { ...e.end, steps: [] }, e.line, { fromMiss: { id: e.id, k: e.k } });
+  G.noAnim = true;
+  for (let i = 0; i < e.k && CO && !CO.err; i++) playMove();   // play the moves before the spot, then ask
+  G.noAnim = false; G.moves = []; G.fresh = [];
+  if (CO) CO.note = `📒 From your mistakes: step ${e.k + 1}${e.n > 1 ? ` (missed ${e.n}×)` : ''}.`;
+  render();
+}
+$('bMiss').onclick = showMistakes;
+
+
+// ---------- Learn tab: lessons and play styles for the deck ----------
+function buildLearn() {
+  if (!DATA) return;
+  const L0 = { t: 'How to use the simulator', p: [
+    'Drag a card from your hand onto a zone to play it, or tap any card to read it and see what it can do right now. Glowing cards can be used.',
+    hasSolver() ? '🧠 Best play shows the strongest line from where you are. 👀 Watch plays it out step by step, 🎯 Practice quizzes you on it, and the moves you miss are saved in 📒 Mistakes.' : 'Best play, Watch and Practice aren’t ready for this deck yet. Free play works fully.',
+    hasSolver() ? '🛡️ Hand traps replays your hand while your opponent uses Ash Blossom, Infinite Impermanence or Effect Veiler, so you learn the backup plan. ⚔️ Match helper is for real matches: tap in your hand and follow one big step at a time.' : '',
+    '💬 Ask Claude copies your hand and board, so you can paste it into Claude with a question.',
+    'Everything runs on EDOPro’s real rules engine, so anything it lets you do is legal.'].filter(Boolean) };
+  const lessons = [L0, ...((DATA.learn && DATA.learn.lessons) || [])], styles = (DATA.learn && DATA.learn.styles) || [];
+  const act = (a, i, j) => (a.hand && a.mode !== 'play' && !hasSolver()) ? '' : `<button class="${j ? '' : 'primary'}" data-ls="${i}:${j}">${esc(a.label)}</button>`;
+  let h = `<p class="dnote">${esc(DATA.name)}: short lessons, then the popular ways to play it. Tap a card name to read it.</p>`;
+  h += lessons.map((L, i) => `<details class="lesson"${i === 1 ? ' open' : ''}><summary><span class="n">${i + 1}</span> ${esc(L.t)}</summary>${L.p.map(x => `<p>${esc(x)}</p>`).join('')}${(L.a || []).length ? `<div class="co-btns">${L.a.map((a, j) => act(a, i, j)).join('')}</div>` : ''}</details>`).join('');
+  if (styles.length) h += `<h2>Play styles</h2>` + styles.map(st => `<article class="style"><h3>${esc(st.name)}</h3><p class="what">${esc(st.what)}</p><p>${esc(st.how)}</p><div class="chips">${st.cards.map(n => `<button data-cardn="${esc(n)}">${esc(n)}</button>`).join('')}</div><p class="warn">⚠️ ${esc(st.watch)}</p></article>`).join('');
+  $('learnview').innerHTML = h;
+  $('learnview').onclick = e => {
+    const c = e.target.closest('[data-cardn]'); if (c) { const code = ID[c.dataset.cardn]; if (code) openSheet(`<h3>${esc(c.dataset.cardn)}</h3>${cardInfoHtml(code)}<button data-close="1">Close</button>`, true); return; }
+    const b = e.target.closest('[data-ls]'); if (!b) return;
+    const [i, j] = b.dataset.ls.split(':').map(Number), a = lessons[i].a[j];
+    setTab('play');
+    if (a.pick) return showPicker('hand');
+    if (a.drill) return showDrill();
+    if (a.hand) { stopCoach(); $('result').innerHTML = ''; closeSheet(); newGame(setupFor((a.hand === 'test' ? DATA.testHand : a.hand).slice())); if (a.mode === 'watch' || a.mode === 'practice') startCoach(a.mode); }
+  };
+}
+
+// ---------- 🎙️ narrator: reads the steps out loud with the phone's own voice ----------
+const NAR = { on: false, q: 0 };
+try { NAR.on = localStorage.getItem('ygo-narrator') === '1'; } catch (e) {}
+const canTalk = () => 'speechSynthesis' in window;
+function narVoice() { const vs = speechSynthesis.getVoices() || []; return vs.find(v => /^en[-_]US/i.test(v.lang) && /Google/i.test(v.name)) || vs.find(v => /^en[-_]US/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || null; }
+function talk(text, done) {   // one sentence at a time (long lines can cut out on some phones), then done()
+  if (!canTalk()) { if (done) done(); return; }
+  speechSynthesis.cancel(); const id = ++NAR.q, v = narVoice();
+  const parts = String(text).replace(/’/g, "'").match(/[^.!?]+[.!?]*/g) || [''];
+  let i = 0;
+  const next = () => { if (id !== NAR.q) return; if (i >= parts.length) { if (done) done(); return; }
+    const txt = parts[i++].trim(), u = new SpeechSynthesisUtterance(txt); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
+    let fired = false; const once = () => { if (fired) return; fired = true; clearTimeout(dog); next(); };
+    const dog = setTimeout(once, 3000 + txt.length * 90);   // some phones never say they've finished: carry on anyway
+    u.rate = 1; u.onend = once; u.onerror = once; speechSynthesis.speak(u); };
+  next();
+}
+function hush() { NAR.q++; if (canTalk()) speechSynthesis.cancel(); }
+const moveSpeech = mv => [mv.main.text, ...mv.trigs.map(t => 'Then, ' + t.text)].join(' ');
+function setNarrator(on) {
+  if (on && !canTalk()) return toast('This browser has no built-in voice, so the narrator can’t talk here.');
+  NAR.on = on; try { localStorage.setItem('ygo-narrator', on ? '1' : '0'); } catch (e) {}
+  if (!on) hush(); else if (CO && CO.k < CO.moves.length && CO.mode !== 'practice') { CO.spoke = null; sayStep(); }
+  renderCoach();
+}
+// say the step that's up next (Watch and Match helper), once
+function sayStep(done) {
+  if (!NAR.on || !CO || CO.mode === 'practice' || CO.planning || CO.k >= CO.moves.length) { if (done) done(); return; }
+  const key = CO.plan + ':' + CO.k; if (CO.spoke === key && !done) return; CO.spoke = key;
+  talk((CO.note && CO.k === 0 && CO.plan > 0 ? CO.note.replace(/🛡️ /, '') + ' ' : '') + moveSpeech(CO.moves[CO.k]), done);
+}
+const narBtn = () => `<button class="nar${NAR.on ? ' on' : ''}" data-co="nar">🎙️ ${NAR.on ? 'On' : 'Off'}</button>`;
+
+// ---------- 💬 Ask Claude: copy the situation, then open Claude ----------
+function situation() {
+  const names = (p, loc) => qloc(p, loc).filter(q => q && q.code).map(q => (p === 1 && q.position & POS.FACEDOWN ? 'a Set card' : nameOf(q.code)) + (q.position & POS.FACEDOWN ? (p === 0 ? ' (Set)' : '') : loc === L.MZONE && q.position & POS.FACEUP_DEFENSE ? ' (Defense)' : ''));
+  const list = a => a.length ? a.join(', ') : 'none';
+  const phase = G.ended ? 'duel over' : `${G.tp === 0 ? 'my' : 'my opponent’s'} turn, ${G.phase || 'start'}`;
+  let t = `I’m practising my ${DATA.name} deck for Yu-Gi-Oh! Master Duel in a simulator that runs the real EDOPro rules engine. Here’s my situation:\n` +
+    `Turn ${G.turn}, ${phase}. LP: me ${G.lp[0]}, opponent ${G.lp[1]}. Normal Summon ${G.ns ? 'used' : 'not used yet'} this turn.\n` +
+    `My hand: ${list(qloc(0, L.HAND).filter(q => q && q.code).map(q => nameOf(q.code)))}\nMy monsters: ${list(names(0, L.MZONE))}\nMy Spells/Traps: ${list(names(0, L.SZONE))}\n` +
+    `My GY: ${list(qloc(0, L.GRAVE).filter(q => q && q.code).map(q => nameOf(q.code)))}\nMy banished cards: ${list(qloc(0, L.REMOVED).filter(q => q && q.code).map(q => nameOf(q.code)))}\n` +
+    `My Extra Deck: ${list(qloc(0, L.EXTRA).filter(q => q && q.code).map(q => nameOf(q.code)))}\nCards left in my Deck: ${qcount(0, L.DECK)}\n` +
+    `Opponent’s monsters: ${list(names(1, L.MZONE))}\nOpponent’s Spells/Traps: ${list(names(1, L.SZONE))}\nOpponent’s hand: ${qcount(1, L.HAND)} cards\n` +
+    `Once-per-turn effects I’ve already used this turn: ${list(G.log.filter(x => / activates/.test(x)).map(x => x.replace(/ activates.*/, '')).filter((x, i, a) => a.indexOf(x) === i))}\n`;
+  if (CO && CO.k < CO.moves.length) t += `Best play’s next step: ${CO.moves[CO.k].main.text}\n`;
+  return t + '\nMy question: ';
+}
+$('bAsk').onclick = async () => {
+  if (!G) return;
+  const t = situation(); let ok = false;
+  try { await navigator.clipboard.writeText(t); ok = true; } catch (e) {}
+  openSheet(`<h3>💬 Ask Claude</h3><p class="sub">${ok ? 'Your hand and board are copied. Tap Open Claude, paste, and add your question at the end.' : 'Copy this, then tap Open Claude and paste it in:'}</p>
+    <textarea readonly style="width:100%;height:170px;font-size:13px;background:var(--soft);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px">${esc(t)}</textarea>
+    <div class="opt"><button class="primary" data-askopen="1">Open Claude</button><button data-close="1">Close</button></div>`, true);
+};
+document.addEventListener('click', e => { if (e.target.closest('[data-askopen]')) window.open('https://claude.ai/new', '_blank'); });
+
+// ---------- deck menu ----------
+$('bDeckPick').onclick = () => openSheet(`<h3>🃏 Pick a deck</h3><p class="sub">The app reloads with that deck. Your theme and saved mistakes stay.</p>
+  <div class="decks">${Object.entries(DECKS).map(([id, d]) => `<button data-deck="${id}" class="${id === DECKID ? 'on' : ''}">${esc(d.name)}${id === DECKID ? ' ✓' : ''}</button>`).join('')}</div><button data-close="1">Close</button>`, true);
+document.addEventListener('click', e => { const b = e.target.closest('[data-deck]'); if (!b) return; if (b.dataset.deck === DECKID) return closeSheet(); try { localStorage.setItem('ygo-deck', b.dataset.deck); } catch (er) {} location.reload(); });
+
+// ---------- Hand-trap drill: your opponent uses one at its first chance ----------
+const DRILL = { by: 0 };
+function showDrill() {
+  openSheet(`<h3>🛡️ Practise against hand traps</h3><p class="sub">Starts this hand again from your first turn. Your opponent uses the card at its first legal chance, then you find the backup plan.</p>
+    <div class="hp-mode" style="flex-wrap:wrap">${['Ash Blossom', 'Impermanence', 'Effect Veiler', '🎲 Random'].map((n, i) => `<button data-dr="${i}" class="${DRILL.by === i ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div class="opt"><button class="primary" data-dr-go="practice">🎯 Practice it</button><button data-dr-go="watch">👀 Watch it</button><button data-close="1">Cancel</button></div>`, true);
+}
+function startDrill(mode) {
+  const by = DRILL.by === 3 ? HTNAMES[Math.floor(Math.random() * 3)] : HTNAMES[DRILL.by];
+  stopCoach(); closeSheet(); $('result').innerHTML = '';
+  const traps = [1, 2, 3].flatMap(() => Object.keys(HT));
+  newGame({ ...G.setup, oppTop: traps, oppDraw: traps.length });
+  startCoach(mode, { drill: by });
+}
+$('bDrill').onclick = showDrill;
 
 // ---------- Match helper: one big step at a time during a real match ----------
 function renderMatch(el) {
@@ -983,8 +1206,9 @@ function renderMatch(el) {
     h += `<div class="co-box big"><div class="co-big">✅ ${n ? 'Combo done.' : 'Nothing more to do.'} End your turn.</div><div class="co-trig">End board: ${esc(board)}.</div>${(r.notes || []).map(x => `<div class="co-trig">${esc(x)}</div>`).join('')}</div>`; }
   else h += `<div class="co-box big next"><div class="co-big">${esc(mv.main.text)}</div>${mv.trigs.map(t => `<div class="co-trig">↳ ${esc(t.text)}</div>`).join('')}</div>
     <div class="co-wide"><button class="primary" data-co="mdone"${CO.busy ? ' disabled' : ''}>✅ Done</button><button data-co="mneg">🚫 Got negated</button></div>`;
-  h += `<div class="co-btns"><button data-co="mback"${CO.hist.length ? '' : ' disabled'}>◀ Back</button><button data-co="board">${CO.showBoard ? 'Hide board' : '👁 Board'}</button><button data-co="mnew">✋ New hand</button><button data-co="stop">✕ End</button></div>`;
+  h += `<div class="co-btns"><button data-co="mback"${CO.hist.length ? '' : ' disabled'}>◀ Back</button><button data-co="board">${CO.showBoard ? 'Hide board' : '👁 Board'}</button>${narBtn()}<button data-co="mnew">✋ New hand</button><button data-co="stop">✕ End</button></div>`;
   el.innerHTML = h;
+  if (!CO.planning && !CO.needPlan && !CO.err) sayStep();
   if (CO.needPlan && !CO.planning && myMove()) setTimeout(maybePlan, 0);
 }
 function matchSnap() { CO.hist.push({ mark: G.resp.length, moves: CO.moves, k: CO.k, r: CO.r, last: CO.last, note: CO.note }); }
@@ -1031,18 +1255,6 @@ function negPlay(fx, by) {
   CO.note = N.fallback && by !== 'Something else' ? `${fx}’s effect was negated. (By the rules ${by} can’t negate it there, so I counted it as a different card.) New plan:`
     : `${fx}’s effect was negated${by === 'Something else' ? '' : ` by ${by}`}. New plan:`;
   CO.needPlan = true; renderCoach();
-}
-function maybePlan() {
-  if (!CO || !CO.needPlan || CO.planning || !myMove()) return;
-  CO.needPlan = false; CO.planning = true; renderCoach();
-  const g = G;
-  findBest(r => {
-    if (!CO || G !== g) return;
-    CO.planning = false;
-    const P = EX.parse(lineOf(r));
-    if (P.error) { CO.err = P.error; return renderCoach(); }
-    CO.moves = P.moves; CO.k = 0; CO.r = r; renderCoach();
-  });
 }
 function startMatch(hand) {
   stopCoach(); $('result').innerHTML = ''; closeSheet();
@@ -1101,13 +1313,15 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-them
 
 // ---------- tabs and the Deck tab ----------
 function setTab(which) {
-  document.body.classList.toggle('deck', which === 'deck');
-  $('tPlay').classList.toggle('on', which === 'play'); $('tDeck').classList.toggle('on', which === 'deck');
+  document.body.classList.toggle('deck', which === 'deck'); document.body.classList.toggle('learn', which === 'learn');
+  $('tPlay').classList.toggle('on', which === 'play'); $('tDeck').classList.toggle('on', which === 'deck'); $('tLearn').classList.toggle('on', which === 'learn');
   if (which === 'deck') buildDeck();
+  if (which === 'learn') buildLearn();
   window.scrollTo(0, 0);
 }
 $('tPlay').onclick = () => setTab('play');
 $('tDeck').onclick = () => setTab('deck');
+$('tLearn').onclick = () => setTab('learn');
 function buildDeck() {
   if (!DATA) return;
   const kind = n => { const ty = CARD[ID[n]].e.type; return ty & 2 ? 'Spells' : ty & 4 ? 'Traps' : 'Monsters'; };
@@ -1116,17 +1330,47 @@ function buildDeck() {
   const total = o => o.reduce((a, [, q]) => a + q, 0);
   const grid = list => `<div class="dgrid">${list.map(([n, q]) => `<button class="dcard" data-card="${ID[n]}" aria-label="${esc(n)}">${cardHtml({ code: ID[n], position: POS.FACEUP_ATTACK }, { mine: true })}${q > 1 ? `<span class="q">×${q}</span>` : ''}</button>`).join('')}</div>`;
   const ex = Object.entries(DATA.deck.extra);
-  $('deckview').innerHTML = `<p class="dnote">${esc(DATA.name)}: ${total(Object.entries(DATA.deck.main))} cards in the Main Deck, ${total(ex)} in the Extra Deck. Tap a card to read it.</p>` +
+  $('deckview').innerHTML = `<p class="dnote">${esc(DATA.name)}: ${total(Object.entries(DATA.deck.main))} cards in the Main Deck, ${total(ex)} in the Extra Deck. Tap a card to read it.</p><div id="odds" class="odds"></div>` +
     ['Monsters', 'Spells', 'Traps'].map(k => `<h2>${k} (${total(groups[k])})</h2>${grid(groups[k])}`).join('') + `<h2>Extra Deck (${total(ex)})</h2>${grid(ex)}`;
+  buildOdds();
+}
+// ---------- deck odds ----------
+let ODDS = null, oddsTried = false;
+const choose = (n, k) => { if (k < 0 || k > n) return 0; let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return r; };
+const pOpen = (copies, size, draw) => 1 - choose(size - copies, draw) / choose(size, draw);   // at least 1 copy in your opening hand
+function buildOdds() {
+  const el = $('odds'); if (!el) return;
+  const main = DATA.deck.main, size = Object.values(main).reduce((a, b) => a + b, 0), pc = x => (Math.round(x * 1000) / 10) + '%';
+  const bar = (label, p) => `<div class="obar"><span>${esc(label)}</span><b>${pc(p / 100)}</b><i><b style="width:${p}%"></b></i></div>`;
+  let h = `<h2>📊 Opening odds</h2>`;
+  if (ODDS) {
+    const f = ODDS.first;
+    h += `<p class="dnote small">Going first with 5 cards, if you play Best play’s line (worked out for all ${ODDS.hands.toLocaleString()} possible hands):</p>` +
+      bar('End on a Level 8+ Synchro', f.bigSynchro) + bar('End on two of them', f.twoBig) + bar('End on Red Nova Dragon', f.nova) + bar('No monsters at all', f.brick);
+  } else if (!oddsTried) { oddsTried = true; fetch(DECKID + '-odds.json').then(r => r.ok ? r.json() : null).then(j => { ODDS = j; if (j) buildOdds(); }).catch(() => {}); }
+  const st = ODDS ? Object.fromEntries(ODDS.starters.map(x => [x.n, x.p])) : {};
+  const rows = Object.entries(main).sort((a, b) => (st[b[0]] || 0) - (st[a[0]] || 0) || b[1] - a[1]);
+  h += `<p class="dnote small">Chance to open at least one copy${ODDS ? ', and how often a hand with it ends on a Level 8+ Synchro' : ''}:</p>
+    <table class="otab"><tr><th>Card</th><th>×</th><th>Going 1st</th><th>Going 2nd</th>${ODDS ? '<th>Ends big</th>' : ''}</tr>${rows.map(([n, q]) => `<tr><td>${esc(n)}</td><td>${q}</td><td>${pc(pOpen(q, size, 5))}</td><td>${pc(pOpen(q, size, 6))}</td>${ODDS ? `<td>${st[n] != null ? st[n] + '%' : '–'}</td>` : ''}</tr>`).join('')}</table>`;
+  if (ODDS) {
+    const stars = ODDS.starters.filter(x => x.p >= 99).map(x => x.n), q = stars.reduce((a, n) => a + main[n], 0);
+    if (stars.length) h += `<p class="dnote small">Your one-card starters (${esc(andList(stars))}): ${q} cards. You open at least one ${pc(pOpen(q, size, 5))} of the time going first, ${pc(pOpen(q, size, 6))} going second.</p>`;
+  }
+  el.innerHTML = h;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-card]'); if (!b) return; const c = +b.dataset.card; openSheet(`<h3>${esc(nameOf(c))}</h3>${cardInfoHtml(c)}<button data-close="1">Close</button>`, true); });
 
+const SIM = { get G() { return G; }, qloc: (p, l) => qloc(p, l), nameOf: c => nameOf(c), L, POS, get ID() { return ID; } };
 window.__sim = { get G() { return G; }, get CO() { return CO; }, deckNames: () => Object.keys(DATA.deck.main), deckCount: n => DATA.deck.main[n], handNames: () => qloc(0, L.HAND).filter(q => q && q.code).map(q => nameOf(q.code)), board: () => qloc(0, L.MZONE).filter(q => q && q.code).map(q => nameOf(q.code)), start(hand, field) { const st = setupFor(hand); st.field = field; field.forEach(f => { const i = st.deck.indexOf(f.name); if (i >= 0) st.deck.splice(i, 1); }); closeSheet(); newGame(st); } };   // hooks for automated tests
 // ---------- start ----------
 load().then(t => {
   $('status').className = 'status ok';
   $('status').textContent = `Rules engine ready. Download ${(t.download / 1000).toFixed(1)} s, start-up ${(t.start / 1000).toFixed(2)} s.`;
   newGame(setupFor(DATA.testHand.slice()));
+  updateMissBtn();
+  $('deckName').textContent = DECKS[DECKID].name; $('ver').textContent = `FV1 · real EDOPro rules engine · ${DECKS[DECKID].name}`;
+  $('bTest').style.display = DATA.testPlan ? '' : 'none';
+  if (!hasSolver()) ['bBest', 'bWatch', 'bPractice', 'bDrill', 'bMatch'].forEach(id => $(id).style.display = 'none');   // this deck's Best play isn't in yet
 }).catch(e => { $('status').className = 'status bad'; $('status').textContent = 'The rules engine didn’t load: ' + e.message; console.error(e); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>

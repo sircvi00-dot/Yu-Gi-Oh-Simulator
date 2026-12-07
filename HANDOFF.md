@@ -90,3 +90,17 @@ Then Dark Magician pack, pick/replay hand, mistake tracker, deck odds, Match hel
 - Opponent in match mode holds 3 of each (setup.oppTop, setup.oppDraw). Monsters negated this turn (status bit 1) can't use their field effects in the new plan (crim2, bone2, bane).
 - Fixes: zone answers now read field_mask from the asking player's side (the opponent placing Impermanence used to fail). After a rejected answer the question is shown to you instead of crashing.
 - Tests: t17.py (random hands, random negations, Back), t18.py (screenshots).
+
+## Mistakes, hand-trap drill, odds (fv1-9)
+- 📒 Mistakes: a wrong pick (or 💡 Show me) in Practice saves the spot in localStorage `ygo-sim-miss-<deck>` (setup, answers up to the plan's start, the line, the step). Tapping one rebuilds that exact duel, plays the earlier steps without animation, then asks. Right first time clears it.
+- 🛡️ Hand traps: replays the hand from turn 1 with the opponent holding Ash, Impermanence and Veiler (3 each). G.neg = {any:true, by} makes the opponent use the chosen card at its first legal chance (negAnswer). Then maybePlan() works out the backup plan from the real board; Watch/Practice carry on with it (CO.plan counts plans).
+- 📊 Deck tab odds: crimson-odds.json (from eng/odds.js: every saved opening line replayed and weighted by how many real hands give it) plus live hypergeometric odds per card for 5 and 6 cards.
+- Buttons are grouped: play, Learn, New hand.
+
+## Deck menu, Dark Magician, Learn, narrator, Ask Claude (fv1-10)
+- Shell vs deck pack: DECKS in index.html lists each deck's files. The chosen deck (localStorage `ygo-deck`) is loaded at start: its data json, extra scripts json, then its js files (solver SV, executor EX, pack PACK) as classic scripts. Switching decks reloads the page.
+- crimson-pack.js (PACK): once-per-turn tracking from chaining/move messages, Scarred's name alias, solverState from the engine board, saved-line key and replay, combo-test check. The shell calls PACK.* through the SIM helper object.
+- Dark Magician pack so far: dm.json (40 + 8 from the old DM app's list, card data from BabelCDB) and dm-scripts.json (official Project Ignis scripts; Dark Magician itself is a Normal Monster with no script). Free play runs fully on the engine (fuzz: 15 random duels, 0 errors). Best play/Watch/Practice/Match/Hand traps are hidden until dm-solver.js, dm-exec.js and dm-pack.js exist.
+- Learn tab: lessons from DATA.learn.lessons (each can have buttons: watch a hand, pick a hand, hand-trap drill) and play styles from DATA.learn.styles (Dark Magician's five from the old app). The first lesson is the simulator how-to.
+- 🎙️ Narrator (localStorage `ygo-narrator`): reads the next step in Watch and the Match helper with the phone's voice; in Auto it waits for the voice. Best play has "Talk me through it". A watchdog moves on if the phone never reports the end of a sentence.
+- 💬 Ask Claude: copies turn, LP, hand, field, GY, banished, Extra Deck, opponent's field and Best play's next step, then opens claude.ai.
