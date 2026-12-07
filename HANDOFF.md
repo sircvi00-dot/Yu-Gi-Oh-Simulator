@@ -122,3 +122,28 @@ Then Dark Magician pack, pick/replay hand, mistake tracker, deck odds, Match hel
 - Now any card your opponent activates pops up big in the middle of the screen (#oppfx: card picture, its name, and which of your effects got negated). Tap OK, or it closes after a few seconds. The narrator says it too.
 - In Watch/Practice the negated effect is struck through in red in "Just played".
 - Tests that click through drills hide the pop-up with a style tag.
+
+## Pure Elfnote deck (fv1-13), free play
+- From Cris's Master Duel screenshot (names unreadable at that size): matched by art and rarity against Elfnote lists on masterduelmeta. Main 40 and Extra 15 in elfnote.json; the Extra Deck slots with similar art are best guesses, ask Cris to confirm.
+- elfnote-scripts.json: official Project Ignis scripts for all 34 cards. Card data from BabelCDB (plus Nibiru's Primal Being Token).
+- Node fuzz (/home/claude/dmh/fuzz.mjs with helf.mjs): 90 random duels, 0 script errors, almost every effect used. Browser fuzz: 20 duels, 0 errors.
+- No solver yet: Best play/Watch/Practice/Hand traps/Match/Mistakes buttons are hidden for decks without one. Learn tab has 4 lessons written from the card texts.
+
+## Engine planner: Best play etc. for Pure Elfnote (fv1-14)
+- engine-planner.js (generic, any deck): Best play by trying moves on the real engine. The duel is copied by snapshotting the engine's WebAssembly memory (only the used part, ~3 MB; it grows if the engine uses more), so every line is legal by definition and replays exactly.
+  - index.html gives the engine its memory (`createCore({ wasmMemory: MEM })`) only for decks with `planner: true`; if that fails the deck falls back to free play. `window.ENGINE` hands the planner lib, the duel handle, MEM and the page's firstFree.
+  - Search: beam search over Main Phase moves (Normal/Special Summons, activations; no Sets, no attacks). At each question inside a move it tries a few answers (distinct cards, center zone vs another zone, yes/no, chain responses; the deck's hand traps are never used on your own turn). Automatic answers match the page's autoAnswer exactly (positions, sorting, empty chain windows, quiet moments), so the recorded answers replay 1:1. Two passes (narrow then wide) in the time budget (PACK.solveOpt.ms, 4.5 s); moves kept in the beam are re-built from their parent's snapshot only when needed. Duplicate boards are skipped.
+  - Step text comes from the engine's messages, split by chain link (whose effect did what); quick effects chained in response say "In response, use …". Best play lists triggered effects under each step.
+  - SV/EX adapters give the coach the same interface as the hand-written solvers: SV.solveMix (plan), SV.moves (Practice's other choices: each move played with the first answer to every question), EX.parse/parseStep/make, EX.save/load (📒 Mistakes keep the planned answers, since the plan can't be re-derived after a reload).
+  - Executor: gives back the recorded answers; it also answers your zone choices (autoAnswer asks CO.exe first when CO.exe.place). If the duel goes another way (a hand trap negated something) the rest of the move gets plain default answers and the coach re-plans from the real board.
+- elf-pack.js: the Elfnote end-board value (Lucina/Tinia/Fortuna on the field, Power Patron next to a Level 6 Elfnote in the center with Junora still in the Extra Deck, Strelitzia + Power Patron in the GY, Rhapsodia/Welcome Home face-up, hand traps in hand, Synchro bosses), its hand-trap list, solverState = the current prompt.
+- Tests: /home/claude/plan/t.mjs (plan one hand in Node), bench.mjs (scores over 8 hands), replay.mjs (plays each plan the way the page does and checks the end board: 62 hands, all identical). Browser: t24.py (Best play, Watch, back/forward, Practice, 4 random hands), t25.py (Ash drill, Match helper negation, Mistakes after reload), t26.py (Best play sheet, turn 3). Crimson t14 and Dark Magician t21 still pass.
+- Still to confirm with Cris: 4 Extra Deck guesses in elfnote.json.
+
+## Elfnote deck corrected from Cris's video (fv1-15)
+- Cris sent a clearer Extra Deck screenshot and the transcript of the guide video the deck came from. The video names every card, so the list is now exact.
+- Main Deck: Effect Veiler ×3 and Jet Synchron ×1 replace Fydraulis Harmonia ×3 and Nibiru ×1 (the first screenshot was misread). Extra Deck: Arcanite Magician, Jade Dragon Mech (Level 9) and Kewl Tune B2B (Level 10) replace Wind Pegasus @Ignister, Golden Cloud Beast - Malong and Stardust Dragon. Master Duel sorts the Extra Deck by Level, which confirmed the slots.
+- New card data from cards.cdb (encoding checked against existing entries), official scripts from ProjectIgnis/CardScripts. Node fuzz: 60 duels, 0 engine errors, new cards all used.
+- elf-pack.js: hand-trap list and values updated (Veiler in, Harmonia/Nibiru out), values for Jade/Arcanite/B2B, Regina kept in hand worth more while June Pride is in the Extra Deck (the video's on-their-turn June Pride play).
+- New Learn lesson "The main line (from your guide video)", paraphrased from the transcript.
+- Checks: replay.mjs 25 hands identical; t24.py in the browser passes.

@@ -279,7 +279,9 @@ const IMG_ALT = id => 'https://wsrv.nl/?url=images.ygoprodeck.com/images/cards/'
 const DECKS = {
   crimson: { name: 'Crimson Powerforce', data: 'crimson.json', js: ['crimson-solver.js', 'crimson-exec.js', 'crimson-pack.js'] },
   dm: { name: 'Dark Magician', data: 'dm.json', scripts: 'dm-scripts.json', js: ['dm-solver.js', 'dm-exec.js', 'dm-pack.js'] },
+  elf: { name: 'Pure Elfnote', data: 'elfnote.json', scripts: 'elfnote-scripts.json', js: ['engine-planner.js', 'elf-pack.js'], planner: true },   // Best play tries lines on the engine itself
 };
+let MEM = null;   // the engine's memory (planner decks only)
 let DECKID = (() => { try { const d = localStorage.getItem('ygo-deck'); return DECKS[d] ? d : 'crimson'; } catch (e) { return 'crimson'; } })();
 const loadJs = src => new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => no(new Error(src + ' is missing')); document.head.appendChild(el); });
 async function load() {
@@ -292,7 +294,9 @@ async function load() {
     D.scripts ? fetch(D.scripts).then(r => { if (!r.ok) throw new Error(D.scripts + ' is missing'); return r.json(); }) : null]);
   if (extra) Object.assign(scripts, extra);
   const t1 = performance.now();
-  lib = await createCore({ sync: true, wasmBinary: wasm });
+  // the engine planner copies the duel by snapshotting the engine's memory, so it needs to hold that memory
+  if (D.planner) { try { MEM = new WebAssembly.Memory({ initial: 256, maximum: 32768 }); lib = await createCore({ sync: true, wasmBinary: wasm, wasmMemory: MEM }); } catch (e) { console.warn('planner memory:', e); MEM = null; } }
+  if (!lib) lib = await createCore({ sync: true, wasmBinary: wasm });
   const t2 = performance.now();
   DATA = data; SYS = sys; SCRIPTS = scripts; ID = data.ids;
   for (const [c, v] of Object.entries(data.cards)) CARD[c] = v;
@@ -313,7 +317,7 @@ const readScript = name => { if (name === 'c0.lua') return ''; const s = SCRIPTS
 let G = null;
 let CO = null;   // Watch / Practice in progress
 const hasPack = () => typeof PACK !== 'undefined' && PACK.id === DECKID;
-const hasSolver = () => hasPack() && typeof SV !== 'undefined' && typeof EX !== 'undefined';
+const hasSolver = () => hasPack() && typeof SV !== 'undefined' && typeof EX !== 'undefined' && (!PACK.planner || !!MEM);
 const isTuner = c => CARD[c] && (CARD[c].e.type & 0x1000);
 function makeDuel(setup) {
   const h = lib.createDuel({ flags: OcgDuelMode.MODE_MR5, seed: setup.seed.map(BigInt),
@@ -464,6 +468,7 @@ function negAnswer(m, t) {
 function autoAnswer(m) {
   if (!m) return null;
   const t = MT.get(m.type);
+  if (t === 'select_place' && m.player === 0 && CO && CO.exe && CO.exe.place && !G.quiet) { const r = CO.exe.answer(m); if (r) return r; }   // the line picks the zone (Elfnote's center zone matters)
   if (t === 'select_place' && G.wantZone && m.player === 0) { const z = G.wantZone, bit = z.location === L.MZONE ? z.sequence : 8 + z.sequence; G.wantZone = null;
     if (!(m.field_mask & (1 << bit))) return { type: R.SELECT_PLACE, places: [{ player: 0, location: z.location, sequence: z.sequence }] }; }
   if (t === 'select_place' || t === 'select_disfield') return { type: t === 'select_place' ? R.SELECT_PLACE : R.SELECT_DISFIELD, places: firstFree(m) };
@@ -846,7 +851,7 @@ const andList = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + '
 function showBest(r, how) {
   const line = lineOf(r);
   openSheet(`<h3>🧠 Best play</h3><p class="sub">${esc(how)}</p>` +
-    (line.length ? `<ol class="bp">${line.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : `<p>There’s nothing useful left to do. End your turn.</p>`) +
+    (line.length ? `<ol class="bp">${line.map(t => { const p = EX.parseStep(t), sub = p && p.sub ? p.sub.map(x => `<div class="co-trig">↳ ${esc(x)}</div>`).join('') : ''; return `<li>${esc(t)}${sub}</li>`; }).join('')}</ol>` : `<p>There’s nothing useful left to do. End your turn.</p>`) +
     `<p class="ctext"><b>End board:</b> ${r.board.length ? esc(andList(r.board)) : 'no monsters'}${r.sets.length ? `, plus ${r.sets.length} Set card${r.sets.length > 1 ? 's' : ''}` : ''}.${r.notes.length ? '<br>' + r.notes.map(esc).join('<br>') : ''}</p>` +
     `<p class="sub">Worked out with the card effects. It doesn’t plan around your opponent’s cards.${line.some(t => { const p = EX.parseStep(t); return p && p.redo; }) ? ' Draws and looks at your Deck show you new cards, so tap Best play again after them (Watch does it for you).' : ''}</p>` +
     `<div class="opt">${line.length ? '<button class="primary" data-coach="watch">👀 Watch it</button><button data-coach="practice">🎯 Practice it</button><button data-talk="1">🎙️ Talk me through it</button>' : ''}<button data-close="1">Close</button></div>`, true);
@@ -883,13 +888,13 @@ const myMove = () => G && G.prompt && MT.get(G.prompt.type) === 'select_idlecmd'
 function bestPlay() {
   if (!hasSolver()) return toast('Best play isn’t ready for this deck yet.');
   if (!myMove()) return toast('Best play works when it’s your move in your Main Phase.');
-  openSheet(`<h3>🧠 Best play</h3><p class="sub">Working it out… This takes a few seconds.</p>`, true);
+  openSheet(`<h3>🧠 Best play</h3><p class="sub">Working it out… This takes ${hasPack() && PACK.planner ? 'about 5' : 'a few'} seconds.</p>`, true);
   findBest(showBest);
 }
 $('bBest').onclick = bestPlay;
 
 // ---------- Watch and Practice: Best play's line, played on the real engine ----------
-const exApi = { MT, R, A, L, nameOf, descText, get ID() { return ID; }, cardName: c => hasPack() && PACK.cardName ? PACK.cardName(c, SIM) : nameOf(c.code), levels: name => qloc(0, L.MZONE).filter(q => q && q.code && !(q.position & POS.FACEDOWN) && nameOf(q.code) === name).map(q => q.level) };
+const exApi = { MT, R, A, L, nameOf, descText, firstFree: m => firstFree(m), get ID() { return ID; }, cardName: c => hasPack() && PACK.cardName ? PACK.cardName(c, SIM) : nameOf(c.code), levels: name => qloc(0, L.MZONE).filter(q => q && q.code && !(q.position & POS.FACEDOWN) && nameOf(q.code) === name).map(q => q.level) };
 let CO_T = null;
 const isSetMove = mv => !!(mv && mv.main.sets);
 const HTNAMES = ['Ash Blossom & Joyous Spring', 'Infinite Impermanence', 'Effect Veiler'];
@@ -1087,7 +1092,7 @@ function missAdd() {
   const key = JSON.stringify([G.setup.hand, mark, right]), old = a.findIndex(x => x.key === key);
   if (old >= 0) { const e = a.splice(old, 1)[0]; e.n++; e.at = Date.now(); a.unshift(e); }
   else a.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), key, at: Date.now(), n: 1, setup: G.setup, resp: G.resp.slice(0, mark),
-    line: CO.line, k: CO.k, right, hand: G.setup.hand, turn: G.turn, drill: CO.drill, end: { board: CO.r.board || [], sets: CO.r.sets || [], notes: CO.r.notes || [] } });
+    line: CO.line, k: CO.k, right, hand: G.setup.hand, turn: G.turn, drill: CO.drill, end: { board: CO.r.board || [], sets: CO.r.sets || [], notes: CO.r.notes || [] }, ...(EX.save ? { moves: EX.save(CO.moves) } : {}) });
   CO.saved++; missSave(a);
 }
 function showMistakes() {
@@ -1103,7 +1108,7 @@ function practiceMiss(id) {
   stopCoach(); closeSheet(); $('result').innerHTML = '';
   newGame(e.setup, e.resp);
   if (!myMove()) return toast('Couldn’t rebuild that spot.');
-  const P = EX.parse(e.line); if (P.error) return toast(P.error);
+  const P = e.moves && EX.load ? EX.load(e.moves) : EX.parse(e.line); if (P.error) return toast(P.error);
   CO = newCO('practice', P, { ...e.end, steps: [] }, e.line, { fromMiss: { id: e.id, k: e.k } });
   G.noAnim = true;
   for (let i = 0; i < e.k && CO && !CO.err; i++) playMove();   // play the moves before the spot, then ask
@@ -1400,7 +1405,8 @@ function buildOdds() {
 document.addEventListener('click', e => { const b = e.target.closest('[data-card]'); if (!b) return; const c = +b.dataset.card; openSheet(`<h3>${esc(nameOf(c))}</h3>${cardInfoHtml(c)}<button data-close="1">Close</button>`, true); });
 
 const SIM = { get G() { return G; }, qloc: (p, l) => qloc(p, l), nameOf: c => nameOf(c), L, POS, get ID() { return ID; }, get CARD() { return CARD; } };
-window.__sim = { get G() { return G; }, get CO() { return CO; }, deckNames: () => Object.keys(DATA.deck.main), deckCount: n => DATA.deck.main[n], handNames: () => qloc(0, L.HAND).filter(q => q && q.code).map(q => nameOf(q.code)), board: () => qloc(0, L.MZONE).filter(q => q && q.code).map(q => nameOf(q.code)), start(hand, field) { const st = setupFor(hand); st.field = field; field.forEach(f => { const i = st.deck.indexOf(f.name); if (i >= 0) st.deck.splice(i, 1); }); closeSheet(); newGame(st); } };   // hooks for automated tests
+window.ENGINE = { get lib() { return lib; }, get h() { return G.h; }, get mem() { return MEM; }, MT, R, A, L, POS, QF, nameOf: c => nameOf(c), descText: d => descText(d), cardType: c => (CARD[c] && CARD[c].e ? CARD[c].e.type : 0), firstFree: m => firstFree(m) };   // for the engine planner
+window.__sim = { get G() { return G; }, get CO() { return CO; }, deckNames: () => Object.keys(DATA.deck.main), deckCount: n => DATA.deck.main[n], handNames: () => qloc(0, L.HAND).filter(q => q && q.code).map(q => nameOf(q.code)), board: () => qloc(0, L.MZONE).filter(q => q && q.code).map(q => nameOf(q.code)), st: () => qloc(0, L.SZONE).filter(q => q && q.code && !(q.position & POS.FACEDOWN)).map(q => nameOf(q.code)), start(hand, field) { const st = setupFor(hand); st.field = field; field.forEach(f => { const i = st.deck.indexOf(f.name); if (i >= 0) st.deck.splice(i, 1); }); closeSheet(); newGame(st); } };   // hooks for automated tests
 // ---------- start ----------
 load().then(t => {
   $('status').className = 'status ok';
@@ -1409,7 +1415,7 @@ load().then(t => {
   updateMissBtn();
   $('deckName').textContent = DECKS[DECKID].name; $('ver').textContent = `FV1 · real EDOPro rules engine · ${DECKS[DECKID].name}`;
   $('bTest').style.display = DATA.testPlan ? '' : 'none';
-  if (!hasSolver()) ['bBest', 'bWatch', 'bPractice', 'bDrill', 'bMatch'].forEach(id => $(id).style.display = 'none');   // this deck's Best play isn't in yet
+  if (!hasSolver()) ['bBest', 'bWatch', 'bPractice', 'bDrill', 'bMatch', 'bMiss'].forEach(id => $(id).style.display = 'none');   // this deck's Best play isn't in yet
 }).catch(e => { $('status').className = 'status bad'; $('status').textContent = 'The rules engine didn’t load: ' + e.message; console.error(e); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
