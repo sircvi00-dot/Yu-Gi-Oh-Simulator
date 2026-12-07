@@ -116,3 +116,9 @@ Then Dark Magician pack, pick/replay hand, mistake tracker, deck odds, Match hel
 - dm-pack.js: once-per-turn flags from chaining (by card and description number), "a Spell was activated this turn" (sa), Miasma's name lock, known top cards (cleared by shuffle_deck, shifted by draws), Dragon Knight/Destruction told apart from Dark Magician by Level and base ATK (cardName, realName), Fusions placed in Main Monster Zones first (extraMain) to keep the Extra Monster Zone free for Miasma.
 - Tests: /home/claude/dmh/run.mjs (Node: N hands, TURNS=7 plays several turns) — 205 hands, 0 failures after the fixes. t21.py (browser: Best play, Watch, Practice, drill, Match helper), t16d.py (Watch on turns 1/3/5).
 - The old Dark Magician app (separate repo) still has these solver mistakes.
+
+## Hand-trap pop-up (fv1-12)
+- Cris said the hand-trap drill "plays through but a hand trap never shows up": the negation happened, but only as a line of text below the board.
+- Now any card your opponent activates pops up big in the middle of the screen (#oppfx: card picture, its name, and which of your effects got negated). Tap OK, or it closes after a few seconds. The narrator says it too.
+- In Watch/Practice the negated effect is struck through in red in "Just played".
+- Tests that click through drills hide the pop-up with a style tag.

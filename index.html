@@ -92,6 +92,19 @@ h1{font-family:var(--display);font-weight:700;font-size:20px;margin:0;color:var(
 body.barred .app{padding-bottom:86px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--bar);color:#fff;border:1px solid var(--line);padding:9px 14px;border-radius:9px;font-size:15px;z-index:50;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
+/* the opponent's hand trap, shown big like in Master Duel */
+.oppfx{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:20px}
+.oppfx.on{display:flex}
+.oppbox{background:var(--sheet);border:2px solid var(--bad);border-radius:16px;padding:16px;max-width:330px;width:100%;text-align:center;display:grid;gap:10px;justify-items:center;animation:oppin .35s ease-out;box-shadow:0 0 40px rgba(255,90,90,.35)}
+.oppbox .opptag{font-family:var(--display);color:var(--bad);font-size:14px;letter-spacing:.05em;text-transform:uppercase}
+.oppbox .oppcard{width:150px;aspect-ratio:59/86;position:relative;border-radius:6px;box-shadow:0 0 18px rgba(255,90,90,.5)}
+.oppbox .oppcard .cd{font-size:13px}
+.oppbox b{font-size:18px}
+.oppbox p{margin:0;font-size:15px}
+.oppbox button{min-width:120px}
+@keyframes oppin{from{transform:scale(.6) rotate(-4deg);opacity:0}to{transform:none;opacity:1}}
+.co-trig.negd{color:var(--bad)}
+.co-trig.negd s{opacity:.75}
 .hand{display:flex;gap:6px;overflow-x:auto;padding:6px;background:var(--hand);border:1px solid var(--boardb);border-radius:12px;min-height:120px}
 .hand .slot{position:relative;flex:0 0 auto;width:76px;aspect-ratio:59/86}
 .hand .cd{font-size:11px}
@@ -248,6 +261,7 @@ body.matching.hideboard .lp,body.matching.hideboard #board,body.matching.hideboa
   <p class="ver" id="ver">FV1 · real EDOPro rules engine</p>
 </div>
 <div id="toast" class="toast" role="status"></div>
+<div id="oppfx" class="oppfx" role="alert"></div>
 <div id="pbar" class="pbar" role="status"><span id="pbarT"></span><button id="pbarGo" class="primary">Continue ▶</button></div>
 <div id="sheet" class="sheetwrap"><div class="sheet" id="sheetBox" role="dialog" aria-modal="true"></div></div>
 
@@ -359,6 +373,7 @@ function advance() {
   }
   G.engineMs += performance.now() - t0;
   render();
+  if (G.oppAct) { const o = G.oppAct; G.oppAct = null; showOppFx(o); }
 }
 
 // Messages: keep the log and the screen in step. Returns true for a prompt.
@@ -377,8 +392,9 @@ function onMessage(m) {
     case 'summoning': if (m.controller === 0) G.ns = 1; say(`${nameOf(m.code)} is Normal Summoned.`); return false;
     case 'spsummoning': say(`${nameOf(m.code)} is Special Summoned.`); return false;
     case 'flipsummoning': say(`${nameOf(m.code)} is Flip Summoned.`); return false;
-    case 'chaining': G.chain++; (G.links = G.links || []).push({ code: m.code, controller: m.controller, location: m.location }); if (m.controller === 0 && hasPack()) PACK.onChaining(m, SIM); say(`${nameOf(m.code)} activates${m.chain_size > 1 ? ` (Chain Link ${m.chain_size})` : ''}.`); return false;
-    case 'chain_negated': case 'chain_disabled': say('That effect was negated.'); return false;
+    case 'chaining': if (m.controller === 1 && !G.quiet) G.oppAct = { code: m.code, vs: [...(G.links || [])].reverse().find(c => c.controller === 0) || null };
+      G.chain++; (G.links = G.links || []).push({ code: m.code, controller: m.controller, location: m.location }); if (m.controller === 0 && hasPack()) PACK.onChaining(m, SIM); say(`${nameOf(m.code)} activates${m.chain_size > 1 ? ` (Chain Link ${m.chain_size})` : ''}.`); return false;
+    case 'chain_negated': case 'chain_disabled': { const l = (G.links || [])[m.chain_size - 1]; if (l && l.controller === 0 && G.oppAct && !G.quiet) G.oppAct.negated = nameOf(l.code); say(l ? `${nameOf(l.code)}’s effect was negated.` : 'That effect was negated.'); return false; }
     case 'set': if (m.controller === 0) say(`${nameOf(m.code)} is Set.`); return false;
     case 'chain_end': G.chain = 0; G.links = []; return false;
     case 'move': {
@@ -917,7 +933,7 @@ function playMove() {
   if (!CO) return;
   const N = G.neg; G.neg = null;
   if (N && N.done) {   // the opponent's hand trap hit this step: work out the backup plan from the real board
-    Object.assign(CO, { exe: null, busy: false, drillDone: true, last: mv, opts: null, err: null, auto: false, needPlan: true,
+    Object.assign(CO, { exe: null, busy: false, drillDone: true, last: mv, lastNeg: { mv, name: N.name }, opts: null, err: null, auto: false, needPlan: true,
       note: `🛡️ Your opponent used ${N.by} on ${N.name}. Here’s the backup plan:` });
     return renderCoach();
   }
@@ -985,7 +1001,9 @@ function practicePick(i) {
     if (!o.bad.includes(i)) o.bad.push(i); CO.fb = { ok: false, t: '✗ Not the best move. Try another.' }; renderCoach();
   }
 }
-const coBox = (mv, cls, tag) => `<div class="co-box ${cls}"><span class="co-tag">${tag}</span>${esc(mv.main.text)}${mv.trigs.map(t => `<div class="co-trig">↳ ${esc(t.text)}</div>`).join('')}</div>`;
+const coBox = (mv, cls, tag) => { const ng = cls === 'last' && CO && CO.lastNeg && CO.lastNeg.mv === mv ? CO.lastNeg.name : null;
+  const t1 = ng && !mv.trigs.some(t => t.actor === ng) ? `<s>${esc(mv.main.text)}</s> <span class="co-trig negd">✋ negated</span>` : esc(mv.main.text);
+  return `<div class="co-box ${cls}"><span class="co-tag">${tag}</span>${t1}${mv.trigs.map(t => ng && t.actor === ng ? `<div class="co-trig negd">↳ <s>${esc(t.text)}</s> ✋ negated</div>` : `<div class="co-trig">↳ ${esc(t.text)}</div>`).join('')}</div>`; };
 function renderCoach() {
   const el = $('coach'); if (!el) return;
   document.body.classList.toggle('matching', !!CO && CO.mode === 'match');
@@ -1179,6 +1197,19 @@ $('bAsk').onclick = async () => {
     <div class="opt"><button class="primary" data-askopen="1">Open Claude</button><button data-close="1">Close</button></div>`, true);
 };
 document.addEventListener('click', e => { if (e.target.closest('[data-askopen]')) window.open('https://claude.ai/new', '_blank'); });
+
+
+// ---------- the opponent's hand trap pops up big, so you can't miss it ----------
+let OPP_T = null;
+function showOppFx(o) {
+  const n = nameOf(o.code), hit = o.negated || (o.vs ? nameOf(o.vs.code) : null);
+  const what = { 'Ash Blossom & Joyous Spring': 'negates', 'Infinite Impermanence': 'negates the effects of', 'Effect Veiler': 'negates the effects of', 'Something else': 'negates' }[n] || 'responds to';
+  $('oppfx').innerHTML = `<div class="oppbox"><div class="opptag">⚠️ Your opponent activates</div><div class="oppcard">${cardHtml({ code: o.code, position: POS.FACEUP_ATTACK }, { reveal: true })}</div><b>${esc(n)}</b>${hit ? `<p>${o.negated ? `<b>${esc(hit)}</b>’s effect is negated.` : `It ${what} <b>${esc(hit)}</b>.`}</p>` : ''}<button class="primary" data-oppok="1">OK</button></div>`;
+  $('oppfx').classList.add('on'); hush();
+  if (NAR.on) talk(`Your opponent activates ${n}.${hit ? ` It ${what} ${hit}.` : ''}`);
+  clearTimeout(OPP_T); OPP_T = setTimeout(() => $('oppfx').classList.remove('on'), 4500);
+}
+$('oppfx').onclick = () => { clearTimeout(OPP_T); $('oppfx').classList.remove('on'); };
 
 // ---------- deck menu ----------
 $('bDeckPick').onclick = () => openSheet(`<h3>🃏 Pick a deck</h3><p class="sub">The app reloads with that deck. Your theme and saved mistakes stay.</p>
