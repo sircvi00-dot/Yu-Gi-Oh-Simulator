@@ -364,6 +364,7 @@ function advance() {
 // Messages: keep the log and the screen in step. Returns true for a prompt.
 function onMessage(m) {
   const t = MT.get(m.type);
+  if (hasPack() && PACK.onMessage) PACK.onMessage(m, t, SIM);
   if (CO && CO.exe && !G.quiet) CO.exe.onMessage(m, t);
   const who = p => p === 0 ? 'You' : 'Your opponent';
   const say = s => G.log.push(s);
@@ -407,7 +408,9 @@ function onMessage(m) {
 function firstFree(m) {
   // field_mask is from the asking player's side: low 16 bits = their own zones, high 16 bits = the other player's
   const mask = m.field_mask, out = [];
-  for (const b of [5, 6, 0, 1, 2, 3, 4, 8, 9, 10, 11, 12, 13, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27, 28, 29]) {
+  // Extra Deck monsters go to the Extra Monster Zone first, unless this deck keeps it free for a Link Monster
+  const own = m.player === 0 && hasPack() && PACK.extraMain ? [0, 1, 2, 3, 4, 5, 6] : [5, 6, 0, 1, 2, 3, 4];
+  for (const b of [...own, 8, 9, 10, 11, 12, 13, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27, 28, 29]) {
     if (mask & (1 << b)) continue; const bb = b % 16;
     out.push({ player: b >= 16 ? 1 - m.player : m.player, location: bb < 8 ? L.MZONE : L.SZONE, sequence: bb < 8 ? bb : bb - 8 }); if (out.length >= (m.count || 1)) break; }
   return out;
@@ -829,7 +832,7 @@ function showBest(r, how) {
   openSheet(`<h3>🧠 Best play</h3><p class="sub">${esc(how)}</p>` +
     (line.length ? `<ol class="bp">${line.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : `<p>There’s nothing useful left to do. End your turn.</p>`) +
     `<p class="ctext"><b>End board:</b> ${r.board.length ? esc(andList(r.board)) : 'no monsters'}${r.sets.length ? `, plus ${r.sets.length} Set card${r.sets.length > 1 ? 's' : ''}` : ''}.${r.notes.length ? '<br>' + r.notes.map(esc).join('<br>') : ''}</p>` +
-    `<p class="sub">Worked out with the card effects. It doesn’t plan around your opponent’s cards.</p>` +
+    `<p class="sub">Worked out with the card effects. It doesn’t plan around your opponent’s cards.${line.some(t => { const p = EX.parseStep(t); return p && p.redo; }) ? ' Draws and looks at your Deck show you new cards, so tap Best play again after them (Watch does it for you).' : ''}</p>` +
     `<div class="opt">${line.length ? '<button class="primary" data-coach="watch">👀 Watch it</button><button data-coach="practice">🎯 Practice it</button><button data-talk="1">🎙️ Talk me through it</button>' : ''}<button data-close="1">Close</button></div>`, true);
   BESTLINE = line;
 }
@@ -847,7 +850,7 @@ function findBest(cb) {
   const done = (r, how) => { LASTBEST = { g: G, at: here, r, how }; cb(r, how); };
   const start = solverState();
   const live = () => setTimeout(() => {
-    const r = SV.solveMix(start, { cap: 40000, ms: 3500 });
+    const r = SV.solveMix(start, PACK.solveOpt || { cap: 40000, ms: 3500 });
     done(r, `From your current board. I tried ${r.nodes.toLocaleString()} positions${r.complete ? ' (every possible line)' : ''}.`);
   }, 60);
   const opening = G.turn === 1 && !G.resp.some(x => x.idle);
@@ -870,7 +873,7 @@ function bestPlay() {
 $('bBest').onclick = bestPlay;
 
 // ---------- Watch and Practice: Best play's line, played on the real engine ----------
-const exApi = { MT, R, A, L, nameOf, descText, levels: name => qloc(0, L.MZONE).filter(q => q && q.code && !(q.position & POS.FACEDOWN) && nameOf(q.code) === name).map(q => q.level) };
+const exApi = { MT, R, A, L, nameOf, descText, get ID() { return ID; }, cardName: c => hasPack() && PACK.cardName ? PACK.cardName(c, SIM) : nameOf(c.code), levels: name => qloc(0, L.MZONE).filter(q => q && q.code && !(q.position & POS.FACEDOWN) && nameOf(q.code) === name).map(q => q.level) };
 let CO_T = null;
 const isSetMove = mv => !!(mv && mv.main.sets);
 const HTNAMES = ['Ash Blossom & Joyous Spring', 'Infinite Impermanence', 'Effect Veiler'];
@@ -908,7 +911,7 @@ function playMove() {
   if (CO.drill && !CO.drillDone) G.neg = { any: true, by: CO.drill, done: false, targeted: false };   // hand-trap drill: armed until it's used
   CO.exe = EX.make(mv, exApi);
   const r = CO.exe.answer(G.prompt);
-  if (!r) { G.neg = null; return coachFail(CO.exe.error); }
+  if (!r) { G.neg = null; if (CO.exe.debug) console.warn('exec:', CO.exe.debug, '| S/T:', qloc(0, L.SZONE).map(q => q && q.code ? nameOf(q.code) + (q.position & POS.FACEDOWN ? '(set)' : '') : '-').join(','), '| deck IoC:', qloc(0, L.DECK).filter(q => q && nameOf(q.code) === 'Illusion of Chaos').length, '| GY:', qloc(0, L.GRAVE).map(q => nameOf(q.code)).join(',')); return coachFail(CO.exe.error); }
   CO.busy = true;
   respond(r, false, true);
   if (!CO) return;
@@ -922,6 +925,10 @@ function playMove() {
   CO.exe = null; CO.busy = false;
   if (err) return coachFail(err);
   CO.last = mv; CO.k++; CO.opts = null; CO.err = null;
+  if (mv.main.redo && CO.k < CO.moves.length) {   // a draw or a look at the Deck showed new cards: work out the rest again
+    Object.assign(CO, { needPlan: true, note: '🃏 That showed you new cards, so here’s the rest worked out again:' });
+    return renderCoach();
+  }
   renderCoach();
   if (CO.auto) {
     clearTimeout(CO_T); const go = () => { if (CO && CO.auto) playMove(); };
@@ -955,6 +962,7 @@ function maybePlan() {
     if (P.error) { CO.err = P.error; return renderCoach(); }
     Object.assign(CO, { moves: P.moves, line, k: 0, r, marks: [G.resp.length], plan: CO.plan + 1, opts: null });
     renderCoach();
+    if (CO.auto && CO.mode === 'watch') { clearTimeout(CO_T); CO_T = setTimeout(() => { if (CO && CO.auto) playMove(); }, 1800); }
   });
 }
 // Practice: the right move plus up to 2 other legal moves
@@ -990,7 +998,7 @@ function renderCoach() {
   if (CO.note) h += `<p class="co-note">${esc(CO.note)}</p>`;
   const back = `<button data-co="back"${CO.k === 0 ? ' disabled' : ''}>◀ Back</button>`, stop = `<button data-co="stop">✕ Stop</button>`;
   if (CO.planning) h += `<div class="co-box next"><span class="co-tag">Working</span>Working out the backup plan…</div><div class="co-btns">${stop}</div>`;
-  else if (CO.needPlan) h += `<div class="co-box next">Answer the question on screen first.</div><div class="co-btns">${stop}</div>`;
+  else if (CO.needPlan) h += `<div class="co-box next">${myMove() ? 'Working out the rest…' : 'Answer the question on screen first.'}</div><div class="co-btns">${stop}</div>`;
   else if (CO.err) {
     h += (CO.last ? coBox(CO.last, 'last', 'Just played') : '') + `<p class="co-err">⚠️ ${esc(CO.err)}</p><div class="co-btns">${back}<button class="primary" data-co="replan">🔄 Work it out again from here</button>${stop}</div>`;
   } else if (done) {
@@ -1201,7 +1209,7 @@ function renderMatch(el) {
   if (CO.note) h += `<p class="co-note">${esc(CO.note)}</p>`;
   if (CO.planning) h += `<div class="co-box big"><div class="co-big">Working out a new plan…</div></div>`;
   else if (CO.err) h += `<p class="co-err">⚠️ ${esc(CO.err)}</p><div class="co-wide"><button class="primary" data-co="replan">🔄 Work it out again</button></div>`;
-  else if (CO.needPlan) h += `<div class="co-box big"><div class="co-big">Answer the question on screen first.</div></div>`;
+  else if (CO.needPlan) h += `<div class="co-box big"><div class="co-big">${myMove() ? 'Working out the rest…' : 'Answer the question on screen first.'}</div></div>`;
   else if (done) { const r = CO.r, board = r.board && r.board.length ? andList(r.board) : 'no monsters';
     h += `<div class="co-box big"><div class="co-big">✅ ${n ? 'Combo done.' : 'Nothing more to do.'} End your turn.</div><div class="co-trig">End board: ${esc(board)}.</div>${(r.notes || []).map(x => `<div class="co-trig">${esc(x)}</div>`).join('')}</div>`; }
   else h += `<div class="co-box big next"><div class="co-big">${esc(mv.main.text)}</div>${mv.trigs.map(t => `<div class="co-trig">↳ ${esc(t.text)}</div>`).join('')}</div>
@@ -1360,7 +1368,7 @@ function buildOdds() {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-card]'); if (!b) return; const c = +b.dataset.card; openSheet(`<h3>${esc(nameOf(c))}</h3>${cardInfoHtml(c)}<button data-close="1">Close</button>`, true); });
 
-const SIM = { get G() { return G; }, qloc: (p, l) => qloc(p, l), nameOf: c => nameOf(c), L, POS, get ID() { return ID; } };
+const SIM = { get G() { return G; }, qloc: (p, l) => qloc(p, l), nameOf: c => nameOf(c), L, POS, get ID() { return ID; }, get CARD() { return CARD; } };
 window.__sim = { get G() { return G; }, get CO() { return CO; }, deckNames: () => Object.keys(DATA.deck.main), deckCount: n => DATA.deck.main[n], handNames: () => qloc(0, L.HAND).filter(q => q && q.code).map(q => nameOf(q.code)), board: () => qloc(0, L.MZONE).filter(q => q && q.code).map(q => nameOf(q.code)), start(hand, field) { const st = setupFor(hand); st.field = field; field.forEach(f => { const i = st.deck.indexOf(f.name); if (i >= 0) st.deck.splice(i, 1); }); closeSheet(); newGame(st); } };   // hooks for automated tests
 // ---------- start ----------
 load().then(t => {

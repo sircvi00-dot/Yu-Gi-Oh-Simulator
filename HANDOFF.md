@@ -104,3 +104,15 @@ Then Dark Magician pack, pick/replay hand, mistake tracker, deck odds, Match hel
 - Learn tab: lessons from DATA.learn.lessons (each can have buttons: watch a hand, pick a hand, hand-trap drill) and play styles from DATA.learn.styles (Dark Magician's five from the old app). The first lesson is the simulator how-to.
 - 🎙️ Narrator (localStorage `ygo-narrator`): reads the next step in Watch and the Match helper with the phone's voice; in Auto it waits for the voice. Best play has "Talk me through it". A watchdog moves on if the phone never reports the end of a sentence.
 - 💬 Ask Claude: copies turn, LP, hand, field, GY, banished, Extra Deck, opponent's field and Best play's next step, then opens claude.ai.
+
+## Dark Magician Best play / Watch / Practice / Match / Hand traps (fv1-11)
+- dm-solver.js: the old DM app's solver (SV), with rules fixes found by playing its lines on the engine:
+  - The Eye of Timaeus doesn't mention "Dark Magician" (no listed_names), so Rod/Timaeus/Destruction can't use it as such.
+  - Dark Magician of Destruction and Quintet Magician can only be summoned their own way ("Must be ..."), so nothing revives them from the GY.
+  - Fusions now leave the Extra Deck (placeEx decrements s.x), so a single copy can't be summoned twice.
+  - Searching or sending from the Deck shuffles it: known top cards go back in (shuffled()).
+  - A Spell from the hand needs a free Spell & Trap Zone (stRoom).
+- dm-exec.js: step sentences → engine answers (Souls' options by description number, Secrets' Fusion/Ritual effects, Fusion/Ritual/Link materials, Circle's blind look takes the most useful card). Moves that draw or look at the Deck have redo: Watch/Practice/Match work the rest out again after them.
+- dm-pack.js: once-per-turn flags from chaining (by card and description number), "a Spell was activated this turn" (sa), Miasma's name lock, known top cards (cleared by shuffle_deck, shifted by draws), Dragon Knight/Destruction told apart from Dark Magician by Level and base ATK (cardName, realName), Fusions placed in Main Monster Zones first (extraMain) to keep the Extra Monster Zone free for Miasma.
+- Tests: /home/claude/dmh/run.mjs (Node: N hands, TURNS=7 plays several turns) — 205 hands, 0 failures after the fixes. t21.py (browser: Best play, Watch, Practice, drill, Match helper), t16d.py (Watch on turns 1/3/5).
+- The old Dark Magician app (separate repo) still has these solver mistakes.
