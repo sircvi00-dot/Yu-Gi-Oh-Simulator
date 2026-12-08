@@ -149,6 +149,20 @@ details.logbox ol{margin:6px 0 0;padding-left:22px;max-height:260px;overflow:aut
 .deckview{display:none;gap:12px}
 .deckview h2{font-family:var(--display);font-size:15px;color:var(--title);margin:4px 0 0}
 .dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
+/* what a card does: role tags, a one-line job, and the cards it connects to */
+.rbox{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px}
+.rtags{display:flex;flex-wrap:wrap;gap:6px}
+.rtag{display:inline-flex;align-items:center;gap:4px;padding:3px 10px 3px 8px;border-radius:999px;font-size:13px;font-weight:800;color:#fff;background:var(--c);text-shadow:0 1px 1px rgba(0,0,0,.35)}
+.rjob{margin:0;font-size:16px;font-weight:700;line-height:1.35}
+.rlk{display:grid;gap:5px}
+.rlk>span{font-size:11px;font-weight:800;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.rminis{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.rminis::-webkit-scrollbar{display:none}
+.rmini{flex:0 0 auto;width:58px;padding:0;border:0;background:none;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:3px;min-height:0}
+.rmini .rmc{position:relative;width:58px;aspect-ratio:59/86;border-radius:5px;overflow:hidden;border:1px solid var(--line);background:var(--zone)}
+.rmini .rcap{font-size:10.5px;line-height:1.2;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dcard .rdot{position:absolute;left:3px;top:3px;width:11px;height:11px;border-radius:50%;background:var(--c);border:1.5px solid rgba(0,0,0,.55);z-index:3}
+.rlegend{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
 .dcard{position:relative;aspect-ratio:59/86;border-radius:6px;padding:0;border:1px solid var(--line);background:var(--zone);overflow:hidden;min-height:0}
 .dcard .q{position:absolute;right:3px;bottom:3px;background:rgba(0,0,0,.75);color:#fff;font-size:12px;font-weight:700;border-radius:4px;padding:0 5px;z-index:3}
 .dnote{font-size:14px;color:var(--mute);margin:0}
@@ -704,7 +718,20 @@ function openSheet(html, info) { $('sheetBox').onclick = null; $('sheetBox').inn
 function closeSheet() { $('sheet').classList.remove('on'); sheetIsInfo = false; }
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet') && sheetIsInfo) closeSheet(); });
 const tileHtml = (c, i, sel, extra = '') => `<div class="tile${sel ? ' sel' : ''}" data-i="${i}"><span class="tick">✓</span><span class="where">${LOCWORD[c.location] || ''}</span>${cardHtml({ code: c.code, position: POS.FACEUP_ATTACK }, { reveal: true, mine: true })}${extra}</div>`;
-function cardInfoHtml(code) { const d = CARD[code]; return d ? `<div class="cardhead"><div class="bigcard">${cardHtml({ code, position: POS.FACEUP_ATTACK }, { mine: true })}</div><p class="ctext">${esc(d.desc)}</p></div>` : ''; }
+const ROLE = { starter: ['🚀', 'Starter', '#239a5e'], extender: ['➕', 'Extender', '#2f74d0'], search: ['🔍', 'Searcher', '#14918f'], handtrap: ['✋', 'Hand trap', '#d0413a'],
+  boss: ['👑', 'Boss', '#c9961c'], bridge: ['🪜', 'Bridge', '#8256cf'], removal: ['💥', 'Removal', '#d8701f'], disrupt: ['🛑', 'Disruption', '#c43d80'], engine: ['⚙️', 'Engine', '#5b7aa0'] };
+const VERB = { adds: '🔍 Adds to hand', summons: '⬆️ Summons', revives: '♻️ Brings back', places: '📜 Places', sends: '⚰️ Sends to GY', makes: '✨ Leads to', with: '🤝 Works with' };
+const roleTag = r => `<span class="rtag" style="--c:${ROLE[r][2]}">${ROLE[r][0]} ${ROLE[r][1]}</span>`;
+// what a card does in this deck, with the cards it connects to as small pictures (tap one to read it)
+function roleHtml(code) {
+  const RL = DATA && DATA.roles, n = nameOf(code), me = RL && RL[n]; if (!me) return '';
+  const minis = names => `<div class="rminis">${names.filter(x => ID[x]).map(x => `<button class="rmini" data-card="${ID[x]}" aria-label="${esc(x)}"><span class="rmc">${cardHtml({ code: ID[x], position: POS.FACEUP_ATTACK }, { mine: true })}</span><span class="rcap">${esc(x)}</span></button>`).join('')}</div>`;
+  const from = Object.entries(RL).filter(([o, v]) => o !== n && v[2].some(([verb, l]) => verb !== 'with' && l.includes(n))).map(([o]) => o);
+  return `<div class="rbox"><div class="rtags">${me[0].map(roleTag).join('')}</div><p class="rjob">${esc(me[1])}</p>`
+    + me[2].map(([v, l]) => `<div class="rlk"><span>${VERB[v]}</span>${minis(l)}</div>`).join('')
+    + (from.length ? `<div class="rlk"><span>⬅️ Comes from</span>${minis(from)}</div>` : '') + `</div>`;
+}
+function cardInfoHtml(code) { const d = CARD[code]; return d ? `${roleHtml(code)}<div class="cardhead"><div class="bigcard">${cardHtml({ code, position: POS.FACEUP_ATTACK }, { mine: true })}</div><p class="ctext">${esc(d.desc)}</p></div>` : ''; }
 
 function showCard(key) {
   const acts = (CO ? [] : idleActions()).map((a, k) => ({ ...a, k })).filter(a => keyOf(a.c) === key);
@@ -1372,9 +1399,11 @@ function buildDeck() {
   const groups = { Monsters: [], Spells: [], Traps: [] };
   Object.entries(DATA.deck.main).forEach(([n, q]) => groups[kind(n)].push([n, q]));
   const total = o => o.reduce((a, [, q]) => a + q, 0);
-  const grid = list => `<div class="dgrid">${list.map(([n, q]) => `<button class="dcard" data-card="${ID[n]}" aria-label="${esc(n)}">${cardHtml({ code: ID[n], position: POS.FACEUP_ATTACK }, { mine: true })}${q > 1 ? `<span class="q">×${q}</span>` : ''}</button>`).join('')}</div>`;
+  const RL = DATA.roles || {}, dot = n => RL[n] ? `<span class="rdot" style="--c:${ROLE[RL[n][0][0]][2]}"></span>` : '';
+  const grid = list => `<div class="dgrid">${list.map(([n, q]) => `<button class="dcard" data-card="${ID[n]}" aria-label="${esc(n)}">${cardHtml({ code: ID[n], position: POS.FACEUP_ATTACK }, { mine: true })}${dot(n)}${q > 1 ? `<span class="q">×${q}</span>` : ''}</button>`).join('')}</div>`;
+  const used = Object.keys(ROLE).filter(r => Object.values(RL).some(v => v[0][0] === r));
   const ex = Object.entries(DATA.deck.extra);
-  $('deckview').innerHTML = `<p class="dnote">${esc(DATA.name)}: ${total(Object.entries(DATA.deck.main))} cards in the Main Deck, ${total(ex)} in the Extra Deck. Tap a card to read it.</p><div id="odds" class="odds"></div>` +
+  $('deckview').innerHTML = `<p class="dnote">${esc(DATA.name)}: ${total(Object.entries(DATA.deck.main))} cards in the Main Deck, ${total(ex)} in the Extra Deck. Tap a card to see what it does.</p>${used.length ? `<div class="rlegend">${used.map(roleTag).join('')}</div>` : ''}<div id="odds" class="odds"></div>` +
     ['Monsters', 'Spells', 'Traps'].map(k => `<h2>${k} (${total(groups[k])})</h2>${grid(groups[k])}`).join('') + `<h2>Extra Deck (${total(ex)})</h2>${grid(ex)}`;
   buildOdds();
 }

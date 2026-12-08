@@ -147,3 +147,9 @@ Then Dark Magician pack, pick/replay hand, mistake tracker, deck odds, Match hel
 - elf-pack.js: hand-trap list and values updated (Veiler in, Harmonia/Nibiru out), values for Jade/Arcanite/B2B, Regina kept in hand worth more while June Pride is in the Extra Deck (the video's on-their-turn June Pride play).
 - New Learn lesson "The main line (from your guide video)", paraphrased from the transcript.
 - Checks: replay.mjs 25 hands identical; t24.py in the browser passes.
+
+## Card roles in the simulator (fv1-16)
+- Each deck JSON has `roles`: { card name: [role keys, one-line job, [[verb, [card names]], ...]] }, written from the card texts (source: /home/claude/viewer/roles.py, shared with the separate card viewer page).
+- Tapping any card (Deck tab, field, GY, Learn chips) shows a "what it does" box above the card text: colored role tags (Starter, Extender, Searcher, Hand trap, Boss, Bridge, Removal, Disruption, Engine), the job line, and rows of small card pictures (Adds to hand, Summons, Brings back, Places, Sends to GY, Leads to, Works with, plus "Comes from", worked out in reverse). Tapping a small card opens that card.
+- Deck tab: a role legend under the deck summary and a colored dot on each card for its main role.
+- Test: t27.py (all three decks, legend, dots, role box, tapping a connected card). t20 still passes.
