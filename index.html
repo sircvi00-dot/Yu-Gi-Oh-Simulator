@@ -57,7 +57,7 @@ h1{font-family:var(--display);font-weight:700;font-size:20px;margin:0;color:var(
 .status.ok{color:var(--ok)}.status.bad{color:var(--bad)}
 .lp{display:flex;justify-content:space-between;font-size:14px;color:var(--mute);padding:0 2px}
 .lp b{color:var(--text);font-size:17px}
-.board{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;background:var(--board);border:1px solid var(--boardb);border-radius:12px;padding:6px}
+.board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;background:var(--board);border:1px solid var(--boardb);border-radius:12px;padding:6px}
 .z{position:relative;aspect-ratio:59/86;border:1px solid var(--zoneb);border-radius:6px;background:var(--zone);display:flex;align-items:center;justify-content:center}
 .z.opp{background:var(--opp)}
 .z.none{visibility:hidden}
@@ -120,6 +120,28 @@ details.logbox ol{margin:6px 0 0;padding-left:22px;max-height:260px;overflow:aut
 .result{border-radius:8px;padding:8px 10px;font-size:15px}
 .result.pass{background:var(--passbg);border:1px solid var(--passb)}
 .result.fail{background:var(--failbg);border:1px solid var(--failb)}
+.result .again{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.oppbar{display:none}
+.oppbar.on{display:flex;flex-wrap:wrap;gap:6px}
+.oppbar .seg{display:flex;gap:6px;flex:1 1 100%}
+.oppbar .seg button{flex:1;text-align:center}
+.oppbar .seg button.on{border-color:var(--glow);box-shadow:0 0 0 1px var(--glow);color:var(--text)}
+.oppbar button{flex:1;min-width:0;white-space:normal;text-align:left;font-size:14px;min-height:36px;padding:6px 10px;border-radius:10px}
+.oppbar b{color:var(--text)}
+.boards{display:grid;gap:8px}
+.bcard{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:10px 12px}
+.bcard.on{border-color:var(--glow);box-shadow:0 0 0 1px var(--glow)}
+.bcard .be{font-size:24px;line-height:1}
+.bcard small{display:block;color:var(--mute);font-size:13px;margin-top:2px;font-weight:400}
+.fightrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.fightrow span{flex:1 1 100%;font-size:14px;color:var(--mute)}
+.fightrow button{flex:1}
+.fightrow button.on{border-color:var(--glow);box-shadow:0 0 0 1px var(--glow)}
+.linebox{border:1px solid var(--glow);border-radius:10px;padding:8px 10px;font-size:15px;display:flex;gap:8px;align-items:flex-start}
+.linebox .n{font-weight:700;color:var(--glow);white-space:nowrap}
+.linebox button{margin-left:auto;min-height:30px;padding:2px 10px;font-size:13px}
+.ouse{border-left:3px solid #d0413a;padding:6px 10px;border-radius:6px;background:rgba(208,65,58,.12);font-size:14px}
+.z.opp[data-ok]{cursor:pointer}
 .sheetwrap{position:fixed;inset:0;background:var(--shade);display:none;align-items:flex-end;justify-content:center;z-index:20}
 .sheetwrap.on{display:flex}
 .sheet{background:var(--sheet);color:var(--text);border:1px solid var(--line);border-bottom:0;width:100%;max-width:620px;max-height:86vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px 14px 18px;display:grid;gap:10px}
@@ -240,6 +262,7 @@ body.matching.hideboard .lp,body.matching.hideboard #board,body.matching.hideboa
     <nav class="tabs" aria-label="Sections"><button id="tPlay" class="on">Play</button><button id="tLearn">Learn</button><button id="tDeck">Deck</button><button id="tTheme">Theme</button></nav></header>
   <div id="status" class="status">Loading the rules engine…</div>
   <div class="playview">
+  <div id="oppbar" class="oppbar"></div>
   <div class="lp"><span>Opponent <b id="lpO">8000</b> · hand <b id="hO">0</b></span><span>You <b id="lpM">8000</b></span></div>
   <div id="board" class="board"></div>
   <div id="hand" class="hand" aria-label="Your hand"></div>
@@ -247,6 +270,7 @@ body.matching.hideboard .lp,body.matching.hideboard #board,body.matching.hideboa
     <div id="phase" class="phase"></div>
     <p id="say" class="say"></p>
     <div id="result"></div>
+    <div id="linecap"></div>
     <div id="coach" class="coach"></div>
     <div class="ctrls">
       <button id="bEnd" class="primary">End turn</button>
@@ -294,7 +318,14 @@ const DECKS = {
   crimson: { name: 'Crimson Powerforce', data: 'crimson.json', js: ['crimson-solver.js', 'crimson-exec.js', 'crimson-pack.js'] },
   dm: { name: 'Dark Magician', data: 'dm.json', scripts: 'dm-scripts.json', js: ['dm-solver.js', 'dm-exec.js', 'dm-pack.js'] },
   elf: { name: 'Pure Elfnote', data: 'elfnote.json', scripts: 'elfnote-scripts.json', js: ['engine-planner.js', 'elf-pack.js'], planner: true },   // Best play tries lines on the engine itself
+  cyber: { name: 'Cyber Dragon (going 2nd)', data: 'cyber.json', scripts: 'cyber-scripts.json', js: ['second.js'], second: true },   // played going second against a ready-made board
+  cyber2: { name: 'Cyber Dragon (1st or 2nd)', data: 'cyber2.json', scripts: 'cyber2-scripts.json', js: ['second.js'], second: 'choice' },   // you pick going first or second
 };
+// going second: which opponent board you face, and whether it uses its interruptions
+let BOARD = null, FIGHT = true, FIRST = false;
+try { FIGHT = localStorage.getItem('ygo-fight') !== '0'; FIRST = localStorage.getItem('ygo-first') === '1'; } catch (e) {}
+const goingSecond = () => !!(DATA && DATA.second) && (DECKS[DECKID].second === true || !FIRST);
+const boardById = id => (DATA.second.boards.find(b => b.id === id) || DATA.second.boards[0]);
 let MEM = null;   // the engine's memory (planner decks only)
 let DECKID = (() => { try { const d = localStorage.getItem('ygo-deck'); return DECKS[d] ? d : 'crimson'; } catch (e) { return 'crimson'; } })();
 const loadJs = src => new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => no(new Error(src + ' is missing')); document.head.appendChild(el); });
@@ -346,6 +377,7 @@ function makeDuel(setup) {
   for (const [n, q] of Object.entries(DATA.deck.extra)) for (let i = 0; i < q; i++) add(0, n, L.EXTRA);
   setup.oppDeck.forEach(n => add(1, n, L.DECK));
   (setup.oppTop || []).forEach(n => add(1, n, L.DECK));   // Match helper: these end up in the opponent's opening hand
+  if (setup.board && typeof SECOND !== 'undefined') SECOND.place(lib, h, boardById(setup.board), ID, L, POS);   // going second: their end board is already out
   lib.startDuel(h);
   return h;
 }
@@ -353,12 +385,16 @@ const mainList = () => Object.entries(DATA.deck.main).flatMap(([n, q]) => Array(
 function shuffle(a, rnd = Math.random) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function setupFor(hand) {
   const rest = mainList(); hand.forEach(n => rest.splice(rest.indexOf(n), 1));
-  return { hand, deck: shuffle(rest), oppDeck: shuffle(mainList()), seed: [1, 2, 3, 4].map(() => Math.floor(Math.random() * 2 ** 31)) };
+  const st = { hand, deck: shuffle(rest), oppDeck: shuffle(mainList()), seed: [1, 2, 3, 4].map(() => Math.floor(Math.random() * 2 ** 31)) };
+  if (goingSecond() && typeof SECOND !== 'undefined') { const B = boardById(BOARD); BOARD = B.id; Object.assign(st, SECOND.deckFor(B, a => shuffle(a)), { board: B.id, fight: FIGHT }); }
+  return st;
 }
 function newGame(setup, replay = []) {
   if (G && G.h) lib.destroyDuel(G.h);
+  if (typeof LINE !== 'undefined' && LINE) { LINE = null; $('linecap').innerHTML = ''; }
   G = { setup, h: makeDuel(setup), resp: [], queue: replay.slice(), prompt: null, log: [], turn: 0, phase: '', tp: 0, lp: [8000, 8000], ended: null, hint: null, retry: false, engineMs: 0,
-    moves: [], fresh: [], wantZone: null, quiet: replay.length > 0, used: {}, ns: 0, chain: 0, gyIn: {} };
+    moves: [], fresh: [], wantZone: null, quiet: replay.length > 0, used: {}, ns: 0, chain: 0, gyIn: {},
+    second: !!setup.board, board: setup.board ? boardById(setup.board) : null, fight: setup.fight !== false };
   advance();
   G.quiet = false;
 }
@@ -400,11 +436,14 @@ function onMessage(m) {
   if (hasPack() && PACK.onMessage) PACK.onMessage(m, t, SIM);
   if (CO && CO.exe && !G.quiet) CO.exe.onMessage(m, t);
   const who = p => p === 0 ? 'You' : 'Your opponent';
-  const say = s => G.log.push(s);
+  const say = s => { if (!(G.second && G.turn < 3)) G.log.push(s); };   // going second: your skipped turn 1 and their turn aren't shown
+  if (G.second && typeof SECOND !== 'undefined') SECOND.onMessage(m, t, S2());
   switch (t) {
     case 'retry': G.retry = true; return false;
     case 'hint': if (m.hint_type === 3) G.hint = m.hint; return false;
-    case 'new_turn': G.turn++; G.tp = m.player; G.used = {}; G.ns = 0; say(`— Turn ${G.turn}: ${m.player === 0 ? 'your turn' : "your opponent's turn"} —`); return false;
+    case 'new_turn': G.turn++; G.tp = m.player; G.used = {}; G.ns = 0;
+      if (G.second) { if (G.turn === 3) say(`— Your turn (you went second) —`); else if (G.turn >= 4) { G.ended = `Your turn is over. Your opponent still has ${G.lp[1]} LP.`; say(G.ended); } return false; }
+      say(`— Turn ${G.turn}: ${m.player === 0 ? 'your turn' : "your opponent's turn"} —`); return false;
     case 'new_phase': G.phase = ({ 1: 'Draw Phase', 2: 'Standby Phase', 4: 'Main Phase 1', 8: 'Battle Phase', 16: 'Battle Phase', 32: 'Battle Phase', 64: 'Battle Phase', 128: 'Battle Phase', 256: 'Main Phase 2', 512: 'End Phase' })[m.phase] || G.phase; return false;
     case 'draw': if (m.player === 0) say(`You draw ${m.drawn.map(d => nameOf(d.code)).join(', ')}.`); return false;
     case 'summoning': if (m.controller === 0) G.ns = 1; say(`${nameOf(m.code)} is Normal Summoned.`); return false;
@@ -433,7 +472,7 @@ function onMessage(m) {
     case 'recover': G.lp[m.player] += m.amount; return false;
     case 'pay_lpcost': G.lp[m.player] -= m.amount; say(`${who(m.player)} pay${m.player ? 's' : ''} ${m.amount} LP.`); return false;
     case 'lpupdate': G.lp[m.player] = m.lp; return false;
-    case 'win': G.ended = m.player === 0 ? 'You win!' : 'Your opponent wins.'; say(G.ended); return false;
+    case 'win': G.ended = m.player === 0 ? (G.second ? 'OTK! You won on your first turn.' : 'You win!') : 'Your opponent wins.'; say(G.ended); return false;
   }
   return t && (t.startsWith('select_') || t.startsWith('sort_') || t.startsWith('announce_') || t === 'rock_paper_scissors');
 }
@@ -490,6 +529,10 @@ function autoAnswer(m) {
   if (t === 'sort_card' || t === 'sort_chain') return { type: R.SORT_CARD, order: null };
   if (t === 'select_counter') { const cs = m.cards.map(() => 0); let left = m.count; m.cards.forEach((c, i) => { const k = Math.min(left, c.count); cs[i] = k; left -= k; }); return { type: R.SELECT_COUNTER, counters: cs }; }
   if (t === 'rock_paper_scissors') return { type: R.ROCK_PAPER_SCISSORS, value: 1 };
+  if (G.second && typeof SECOND !== 'undefined') {   // going second: pass until your turn, then the opponent fights back
+    if (G.turn < 3) { const p = SECOND.pre(m, t, S2()); if (p) return p; }
+    if (m.player === 1) { const a = SECOND.answer(m, t, S2()); if (a) return a; }
+  }
   if (m.player === 1 && G.neg && !G.neg.targeted) { const nx = negAnswer(m, t); if (nx) return nx; }
   if (t === 'select_chain' && (m.player === 1 || (!m.selects.length && !m.forced))) return { type: R.SELECT_CHAIN, index: null };
   // like Master Duel: don't stop at quiet moments (phase changes, after a summon) just because a Quick-Play could be used;
@@ -498,6 +541,7 @@ function autoAnswer(m) {
   if (m.player === 1) return oppAnswer(m, t);
   return null;
 }
+function S2() { return { G, R, A, L, POS, CARD, nameOf, board: G.board, fight: G.fight, statusOf: c => { const q = (qloc(c.controller, c.location) || [])[c.sequence]; return (q && q.status) || 0; } }; }
 function oppAnswer(m, t) {   // the stand-in opponent does nothing
   switch (t) {
     case 'select_idlecmd': return { type: R.SELECT_IDLECMD, action: A.TO_EP, index: null };
@@ -560,8 +604,11 @@ function render() {
   const cell = (q, o, lab, cls = '', zone = '') => `<div class="z ${cls}"${zone ? ` data-zone="${zone}"` : ''}>${cardHtml(q, o)}${q && q.code ? '' : `<span class="lab">${lab || ''}</span>`}</div>`;
   const pile = (k, word, n) => `<div class="z pile" data-pile="${k}"><b>${n}</b>${word}</div>`;
   let b = '';
+  const ocell = (q, loc, s, o) => { const h = cell(q, o, '', 'opp'); return q && q.code ? h.replace('<div class="z opp"', `<div class="z opp" data-ok="1:${loc}:${s}"`) : h; };
+  // opponent: Spell & Trap zones and GY (shown when they have any, and always going second)
+  if (G.second || sz[1].slice(0, 5).some(q => q && q.code)) { b += `<div class="z none"></div>`; for (let s = 4; s >= 0; s--) b += ocell(sz[1][s], L.SZONE, s, {}); b += `<div class="z pile" data-opile="gy" aria-label="Their GY"><b>${qloc(1, L.GRAVE).filter(q => q && q.code).length}</b>GY</div>`; }
   // opponent: monster zones (their 4..0 from your side)
-  b += `<div class="z none"></div>`; for (let s = 4; s >= 0; s--) b += cell(mz[1][s], { field: true }, '', 'opp'); b += `<div class="z none"></div>`;
+  b += `<div class="z none"></div>`; for (let s = 4; s >= 0; s--) b += ocell(mz[1][s], L.MZONE, s, { field: true }); b += `<div class="z none"></div>`;
   // Extra Monster Zones
   b += `<div class="z none"></div><div class="z none"></div>` + cell(mz[0][5] || (mz[1][6]), { field: true, mine: !!(mz[0][5] && mz[0][5].code), key: `${L.MZONE}:5`, can: canKeys.has(`${L.MZONE}:5`) }, 'Extra Zone', '', 'm:5') + `<div class="z none"></div>` + cell(mz[0][6] || (mz[1][5]), { field: true, mine: !!(mz[0][6] && mz[0][6].code), key: `${L.MZONE}:6`, can: canKeys.has(`${L.MZONE}:6`) }, 'Extra Zone', '', 'm:6') + `<div class="z none"></div><div class="z none"></div>`;
   // your monsters
@@ -572,12 +619,15 @@ function render() {
   b += pile('extra', 'Extra', ex.filter(Boolean).length);
   for (let s = 0; s < 5; s++) b += cell(sz[0][s], { mine: true, key: `${L.SZONE}:${s}`, can: canKeys.has(`${L.SZONE}:${s}`) }, '', '', `s:${s}`);
   b += pile('deck', 'Deck', qcount(0, L.DECK));
+  if (!(mz[0][5] && mz[0][5].code) && mz[1][6] && mz[1][6].code) b = b.replace('data-zone="m:5"', 'data-zone="m:5" data-ok="1:4:6"');
+  if (!(mz[0][6] && mz[0][6].code) && mz[1][5] && mz[1][5].code) b = b.replace('data-zone="m:6"', 'data-zone="m:6" data-ok="1:4:5"');
   $('board').innerHTML = b;
   const hand = qloc(0, L.HAND);
   const fresh = G.fresh.filter(f => f.until > Date.now()); G.fresh = fresh; const marked = fresh.map(f => f.code);
   $('hand').innerHTML = hand.map((q, s) => q && q.code ? `<div class="slot${(() => { const j = marked.indexOf(q.code); if (j < 0) return ''; marked.splice(j, 1); return ' new'; })()}" data-hs="${s}">${cardHtml({ ...q, position: POS.FACEUP_ATTACK }, { mine: true, key: `${L.HAND}:${s}`, can: canKeys.has(`${L.HAND}:${s}`) })}</div>` : '').join('');
   $('lpM').textContent = G.lp[0]; $('lpO').textContent = G.lp[1]; $('hO').textContent = qcount(1, L.HAND);
-  $('phase').textContent = G.ended ? 'Duel over' : `Turn ${G.turn} · ${G.tp === 0 ? 'Your turn' : "Opponent's turn"} · ${G.phase}`;
+  $('phase').textContent = G.ended ? 'Duel over' : `Turn ${G.second ? Math.max(1, G.turn - 1) : G.turn} · ${G.tp === 0 ? 'Your turn' : "Opponent's turn"} · ${G.phase}`;
+  if (G.second) $('result').innerHTML = G.ended ? `<div class="result ${G.lp[1] <= 0 ? 'pass' : 'fail'}"><b>${G.lp[1] <= 0 ? '🎉 OTK! You won on your first turn.' : `Not this time: your opponent still has ${G.lp[1]} LP.`}</b> ${G.lp[1] <= 0 ? `You finished with ${G.lp[0]} LP.` : 'Try a different order, or bait their interruptions first.'}<div class="again"><button class="primary" data-again="same">🔁 Same hand</button><button data-again="new">🎲 New hand</button><button data-again="boards">🧱 Other board</button></div></div>` : '';
   const gyCan = acts.filter(a => [L.GRAVE, L.REMOVED, L.EXTRA, L.DECK].includes(a.c.location) && !(a.c.location === L.EXTRA && a.action === A.SELECT_SPECIAL_SUMMON));
   $('say').textContent = G.ended ? G.ended : t === 'select_idlecmd' ? (acts.length ? 'Your move. Drag a card from your hand onto the field, or tap a glowing card.' : 'Nothing left to do. End your turn.') : t === 'select_battlecmd' ? 'Battle Phase: attack, or end your turn.' : '';
   $('bEnd').disabled = !(m && (m.to_ep));
@@ -753,6 +803,74 @@ function showPile(which) {
   const word = which === 'gy' ? 'GY' : 'Extra Deck';
   $('sheetBox').querySelectorAll('.tile').forEach(el => el.onclick = () => !justDragged && openSheet(`<h3>${esc(nameOf(cards[+el.dataset.i].code))}</h3>${cardInfoHtml(cards[+el.dataset.i].code)}<div class="opt"><button class="primary" data-back-pile="${which}">◀ Back to ${word}</button><button data-close="1">Close</button></div>`, true));
 }
+// ---------- going second: your opponent's board ----------
+const USEWORD = { any: 'on the first card or effect you activate that it can stop', monster: 'on a monster effect you activate on the field',
+  summon: 'when you Special Summon a big monster (2500+ ATK, or from the Extra Deck)', gy: 'on an effect you activate from your GY', search: 'when you add from your Deck, summon from your Deck, or draw' };
+function showOppCard(key) {
+  const [p, loc, seq] = key.split(':').map(Number), q = (qloc(p, loc) || [])[seq]; if (!q || !q.code) return;
+  if (q.position & POS.FACEDOWN) return openSheet(`<h3>Set card</h3><p class="sub">Your opponent Set this card face-down, so you can’t see it. Clear it with Lightning Storm, Heavy Storm, Harpie’s Feather Duster or a Rail Cannon, or play around it.</p><button data-close="1">Close</button>`, true);
+  const n = nameOf(q.code), use = G.second && G.fight && G.board && G.board.uses[n];
+  openSheet(`<h3>${esc(n)}</h3>${use ? `<p class="ouse">⚔️ Your opponent will use this ${esc(USEWORD[use])}.</p>` : ''}${cardInfoHtml(q.code)}<button data-close="1">Close</button>`, true);
+}
+function showOppPile() {
+  const cards = qloc(1, L.GRAVE).filter(q => q && q.code);
+  openSheet(`<h3>Their GY</h3><div class="tiles">${cards.map((c, i) => tileHtml({ ...c, location: L.GRAVE }, i, false)).join('') || '<p class="sub">Empty.</p>'}</div><button data-close="1">Close</button>`, true);
+  $('sheetBox').querySelectorAll('.tile').forEach(el => el.onclick = () => openSheet(`<h3>${esc(nameOf(cards[+el.dataset.i].code))}</h3>${cardInfoHtml(cards[+el.dataset.i].code)}<button data-close="1">Close</button>`, true));
+}
+function renderOppbar() {
+  const on = !!(DATA && DATA.second); $('oppbar').classList.toggle('on', on); if (!on) return;
+  const B = boardById(BOARD), choice = DECKS[DECKID].second === 'choice';
+  $('oppbar').innerHTML = (choice ? `<div class="seg"><button data-first="1" class="${FIRST ? 'on' : ''}">🥇 Go first</button><button data-first="0" class="${FIRST ? '' : 'on'}">🥈 Go second</button></div>` : '')
+    + (goingSecond() ? `<button class="bm" data-board-menu="1">${B.emoji} ${choice ? '' : 'Going second '}vs <b>${esc(B.name)}</b> · ${FIGHT ? '⚔️ they fight back' : '😴 they just sit there'} ▾</button>` : '');
+  const bm = $('oppbar').querySelector('.bm'); if (bm) bm.onclick = showBoards;
+}
+function showBoards() {
+  const bs = DATA.second.boards;
+  openSheet(`<h3>Your opponent’s board</h3><p class="sub">You’re going second. Their turn is already over and this is what they ended on. Break it and win this turn.</p>
+    <div class="boards">${bs.map(b => `<button class="bcard${b.id === BOARD ? ' on' : ''}" data-board="${b.id}"><span class="be">${b.emoji}</span><span><b>${esc(b.name)}</b><small>${esc(b.blurb)}</small></span></button>`).join('')}</div>
+    <div class="fightrow"><span>Does your opponent use its cards against you?</span><button data-fight="1" class="${FIGHT ? 'on' : ''}">⚔️ Yes</button><button data-fight="0" class="${FIGHT ? '' : 'on'}">😴 No</button></div>
+    <p class="sub">Changing this starts again with the same hand.</p><button data-close="1">Close</button>`, true);
+}
+function restartSecond() { stopCoach(); closeSheet(); renderOppbar(); newGame(setupFor(G.setup.hand.slice())); toast(goingSecond() ? `${boardById(BOARD).emoji} ${boardById(BOARD).name}: ${FIGHT ? 'they fight back' : 'they just sit there'}` : '🥇 Going first: your opponent just passes'); }
+// a written line from a lesson, played on the engine with a caption for each step
+let LINE = null;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function lineResponse(m, a) {
+  const t = MT.get(m.type), nm = c => nameOf(c.code);
+  if (t === 'select_idlecmd') {
+    if (a.do === 'bp') return m.to_bp ? { type: R.SELECT_IDLECMD, action: A.TO_BP, index: null } : null;
+    if (a.do === 'end') return { type: R.SELECT_IDLECMD, action: A.TO_EP, index: null };
+    const key = { summon: 'summons', sp: 'special_summons', act: 'activates' }[a.do]; if (!key) return null;
+    const i = m[key].findIndex(c => nm(c) === a.card); if (i < 0) return null;
+    return { type: R.SELECT_IDLECMD, action: { summons: A.SELECT_SUMMON, special_summons: A.SELECT_SPECIAL_SUMMON, activates: A.SELECT_ACTIVATE }[key], index: i };
+  }
+  if (t === 'select_battlecmd') {
+    if (a.do === 'attack') { const i = m.attacks.findIndex(c => nm(c) === a.card); return i < 0 ? null : { type: R.SELECT_BATTLECMD, action: 1, index: i }; }
+    if (a.do === 'act') { const i = m.chains.findIndex(c => nm(c) === a.card); return i < 0 ? null : { type: R.SELECT_BATTLECMD, action: 0, index: i }; }
+    if (a.do === 'end') return { type: R.SELECT_BATTLECMD, action: 3, index: null };
+    return null;
+  }
+  if (a.do) return null;
+  if (t === 'select_unselect_card' && Array.isArray(a.pick)) { const nm2 = a.pick.find(n => m.select_cards.some(c => nm(c) === n)); return nm2 ? planResponse(m, { ...a, pick: nm2 }) : null; }
+  return planResponse(m, a);   // chains, yes/no, options, card picks
+}
+async function playLine(steps) {
+  const me = LINE = {}, cap = $('linecap');
+  const show = (k, txt) => { cap.innerHTML = `<div class="linebox"><span class="n">${k}</span><span>${esc(txt)}</span><button data-linestop="1">✕ Stop</button></div>`; };
+  for (let k = 0; k < steps.length; k++) {
+    const a = steps[k];
+    if (a.say) { show(`${k + 1}/${steps.length}`, a.say); if (NAR.on && canTalk()) await new Promise(r => talk(a.say, r)); else await sleep(Math.min(4200, 1200 + a.say.length * 28)); }
+    else await sleep(700);
+    if (LINE !== me) return;
+    for (let g = 0; g < 12 && G.prompt && MT.get(G.prompt.type) === 'select_chain' && !('chain' in a); g++) respond({ type: R.SELECT_CHAIN, index: null }, true);
+    const r = G.prompt && lineResponse(G.prompt, a);
+    if (!r && a.maybe) continue;   // a step that only happens sometimes (the card was drawn instead of searched)
+    if (!r) { cap.innerHTML = G.ended ? '' : `<div class="linebox"><span>The duel went another way here. Your turn: play it out from here.</span></div>`; LINE = null; return; }
+    closeSheet(); respond(r, true, ['select_idlecmd', 'select_battlecmd'].includes(MT.get(G.prompt.type)));
+  }
+  for (let g = 0; g < 12 && LINE === me && !G.ended && G.prompt && MT.get(G.prompt.type) === 'select_chain'; g++) respond({ type: R.SELECT_CHAIN, index: null }, true);   // let the last attack land
+  if (LINE === me) { cap.innerHTML = G.ended ? '' : `<div class="linebox"><span>That’s the line. Your turn.</span></div>`; LINE = null; }
+}
 let pick = [], pickFor = -1;
 const promptSheet = html => openSheet(html + '<div class="opt"><button data-min="1">👁 View the field</button></div>');
 function promptTitle() {
@@ -814,9 +932,16 @@ function send(t, idx) {
 }
 // one handler for every button in sheets, the move list and the board
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-back-pile],[data-act],[data-yn],[data-opt],[data-ch],[data-close],[data-min],[data-k],[data-pile],[data-atk],[data-bch],[data-bm2],[data-num]');
+  const el = e.target.closest('[data-back-pile],[data-act],[data-yn],[data-opt],[data-ch],[data-close],[data-min],[data-k],[data-pile],[data-atk],[data-bch],[data-bm2],[data-num],[data-ok],[data-opile],[data-board],[data-fight],[data-again],[data-linestop],[data-first]');
   if (!el || !G) return;
   const d = el.dataset;
+  if (d.ok) { if (!justDragged && !$('sheet').classList.contains('on')) showOppCard(d.ok); return; }
+  if (d.opile) return showOppPile();
+  if (d.board) { BOARD = d.board; try { localStorage.setItem('ygo-board', BOARD); } catch (x) {} return restartSecond(); }
+  if (d.fight) { FIGHT = d.fight === '1'; try { localStorage.setItem('ygo-fight', FIGHT ? '1' : '0'); } catch (x) {} return restartSecond(); }
+  if (d.again) { if (d.again === 'boards') return showBoards(); stopCoach(); closeSheet(); return newGame(setupFor(d.again === 'same' ? G.setup.hand.slice() : shuffle(mainList()).slice(0, 5))); }
+  if (d.linestop) { LINE = null; $('linecap').innerHTML = ''; return; }
+  if (d.first) { FIRST = d.first === '1'; try { localStorage.setItem('ygo-first', FIRST ? '1' : '0'); } catch (x) {} return restartSecond(); }
   if (d.backPile) return showPile(d.backPile);
   if (d.close) { if (G) G.wantZone = null; return closeSheet(); }
   if (d.min) { G.min = true; closeSheet(); showBar(); return; }
@@ -1153,10 +1278,11 @@ function buildLearn() {
     'Drag a card from your hand onto a zone to play it, or tap any card to read it and see what it can do right now. Glowing cards can be used.',
     hasSolver() ? '🧠 Best play shows the strongest line from where you are. 👀 Watch plays it out step by step, 🎯 Practice quizzes you on it, and the moves you miss are saved in 📒 Mistakes.' : 'Best play, Watch and Practice aren’t ready for this deck yet. Free play works fully.',
     hasSolver() ? '🛡️ Hand traps replays your hand while your opponent uses Ash Blossom, Infinite Impermanence or Effect Veiler, so you learn the backup plan. ⚔️ Match helper is for real matches: tap in your hand and follow one big step at a time.' : '',
+    DATA.second ? (DECKS[DECKID].second === 'choice' ? '🥇🥈 This deck can go first or second: switch with the buttons above the field. Going second, your opponent’s board is already out when your turn starts.' : '🧱 This deck goes second. When your turn starts, your opponent’s board is already on the field. Pick which board with the button above the field, and choose whether they use their cards against you (⚔️).') : '',
     '💬 Ask Claude copies your hand and board, so you can paste it into Claude with a question.',
     'Everything runs on EDOPro’s real rules engine, so anything it lets you do is legal.'].filter(Boolean) };
   const lessons = [L0, ...((DATA.learn && DATA.learn.lessons) || [])], styles = (DATA.learn && DATA.learn.styles) || [];
-  const act = (a, i, j) => (a.hand && a.mode !== 'play' && !hasSolver()) ? '' : `<button class="${j ? '' : 'primary'}" data-ls="${i}:${j}">${esc(a.label)}</button>`;
+  const act = (a, i, j) => (a.hand && a.mode !== 'play' && a.mode !== 'line' && !hasSolver()) ? '' : `<button class="${j ? '' : 'primary'}" data-ls="${i}:${j}">${esc(a.label)}</button>`;
   let h = `<p class="dnote">${esc(DATA.name)}: short lessons, then the popular ways to play it. Tap a card name to read it.</p>`;
   h += lessons.map((L, i) => `<details class="lesson"${i === 1 ? ' open' : ''}><summary><span class="n">${i + 1}</span> ${esc(L.t)}</summary>${L.p.map(x => `<p>${esc(x)}</p>`).join('')}${(L.a || []).length ? `<div class="co-btns">${L.a.map((a, j) => act(a, i, j)).join('')}</div>` : ''}</details>`).join('');
   if (styles.length) h += `<h2>Play styles</h2>` + styles.map(st => `<article class="style"><h3>${esc(st.name)}</h3><p class="what">${esc(st.what)}</p><p>${esc(st.how)}</p><div class="chips">${st.cards.map(n => `<button data-cardn="${esc(n)}">${esc(n)}</button>`).join('')}</div><p class="warn">⚠️ ${esc(st.watch)}</p></article>`).join('');
@@ -1168,7 +1294,11 @@ function buildLearn() {
     setTab('play');
     if (a.pick) return showPicker('hand');
     if (a.drill) return showDrill();
-    if (a.hand) { stopCoach(); $('result').innerHTML = ''; closeSheet(); newGame(setupFor((a.hand === 'test' ? DATA.testHand : a.hand).slice())); if (a.mode === 'watch' || a.mode === 'practice') startCoach(a.mode); }
+    if (a.boards) return showBoards();
+    if (a.first != null) { FIRST = a.first; try { localStorage.setItem('ygo-first', FIRST ? '1' : '0'); } catch (x) {} renderOppbar(); }
+    if (a.board) { BOARD = a.board; if (a.fight != null) FIGHT = a.fight; renderOppbar(); }
+    if (a.random || (a.first != null && !a.hand)) { stopCoach(); $('result').innerHTML = ''; closeSheet(); return newGame(setupFor(shuffle(mainList()).slice(0, 5))); }
+    if (a.hand) { stopCoach(); $('result').innerHTML = ''; closeSheet(); newGame(setupFor((a.hand === 'test' ? DATA.testHand : a.hand).slice())); if (a.mode === 'watch' || a.mode === 'practice') startCoach(a.mode); if (a.mode === 'line') playLine(a.line); }
   };
 }
 
@@ -1440,6 +1570,7 @@ window.__sim = { get G() { return G; }, get CO() { return CO; }, deckNames: () =
 load().then(t => {
   $('status').className = 'status ok';
   $('status').textContent = `Rules engine ready. Download ${(t.download / 1000).toFixed(1)} s, start-up ${(t.start / 1000).toFixed(2)} s.`;
+  if (DATA.second) { try { BOARD = localStorage.getItem('ygo-board'); } catch (e) {} BOARD = boardById(BOARD).id; renderOppbar(); }
   newGame(setupFor(DATA.testHand.slice()));
   updateMissBtn();
   $('deckName').textContent = DECKS[DECKID].name; $('ver').textContent = `FV1 · real EDOPro rules engine · ${DECKS[DECKID].name}`;
